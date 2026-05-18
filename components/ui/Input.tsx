@@ -1,0 +1,62 @@
+import { useState } from "react";
+import {
+  TextInput,
+  TextInputProps,
+  View,
+  Text,
+} from "react-native";
+import { useThemeColors } from "@/hooks/useThemeColors";
+
+interface InputProps extends Omit<TextInputProps, "style"> {
+  label?: string;
+  error?: string;
+  hint?: string;
+  rightElement?: React.ReactNode;
+  containerClassName?: string;
+}
+
+export function Input({
+  label,
+  error,
+  hint,
+  rightElement,
+  containerClassName = "",
+  ...props
+}: InputProps) {
+  const [focused, setFocused] = useState(false);
+  const { placeholder } = useThemeColors();
+
+  return (
+    <View className={`gap-1.5 ${containerClassName}`}>
+      {label && (
+        <Text className="text-foreground dark:text-dark-foreground text-sm font-medium">{label}</Text>
+      )}
+
+      <View
+        className={`flex-row items-center h-11 rounded-lg border bg-input dark:bg-dark-input px-3 ${
+          error
+            ? "border-destructive"
+            : focused
+            ? "border-primary"
+            : "border-border dark:border-dark-border"
+        }`}
+      >
+        <TextInput
+          className="flex-1 text-foreground dark:text-dark-foreground text-sm"
+          placeholderTextColor={placeholder}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          {...props}
+        />
+        {rightElement && <View className="ml-2">{rightElement}</View>}
+      </View>
+
+      {error && (
+        <Text className="text-destructive text-xs">{error}</Text>
+      )}
+      {hint && !error && (
+        <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">{hint}</Text>
+      )}
+    </View>
+  );
+}
