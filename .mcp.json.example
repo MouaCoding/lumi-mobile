@@ -1,0 +1,57 @@
+{
+  "_comment": "Lumi Mobile — recommended MCP servers. Do NOT install automatically. Copy to .mcp.json, fill env vars, and approve in Claude Code settings.",
+  "_recommendations": {
+    "context7": {
+      "_why": "Live docs for libraries (Expo, React Native, NativeWind, TanStack Query, Supabase, Stripe). Prefer over WebSearch for SDK questions. Already enabled at user level — no project config needed unless overriding.",
+      "_install": "Already configured globally. See ~/.claude/rules/context7.md.",
+      "_env": []
+    },
+    "github": {
+      "_why": "Enables searching issues, PRs, and code across the GitHub remote. Useful for PR review and triage flows.",
+      "_install": "npx -y @modelcontextprotocol/server-github",
+      "_env": ["GITHUB_PERSONAL_ACCESS_TOKEN (repo scope)"],
+      "command": "npx",
+      "args": ["-y", "@modelcontextprotocol/server-github"],
+      "env": { "GITHUB_PERSONAL_ACCESS_TOKEN": "${GITHUB_TOKEN}" }
+    },
+    "sentry": {
+      "_why": "Sentry is integrated per RFC-008 (see .env.example EXPO_PUBLIC_SENTRY_DSN). MCP lets Claude query issues, releases, and source-map status during bug-investigator + release flows.",
+      "_install": "npx -y @sentry/mcp-server",
+      "_env": ["SENTRY_AUTH_TOKEN", "SENTRY_ORG=lumi", "SENTRY_PROJECT=lumi-mobile"],
+      "command": "npx",
+      "args": ["-y", "@sentry/mcp-server"],
+      "env": {
+        "SENTRY_AUTH_TOKEN": "${SENTRY_AUTH_TOKEN}",
+        "SENTRY_ORG": "lumi",
+        "SENTRY_PROJECT": "lumi-mobile"
+      }
+    },
+    "supabase": {
+      "_why": "Read-only DB access for the shared Supabase project (artjvjteengcypxngkgw). Useful for schema inspection during api-contract work. NEVER configure with the service role key — anon + RLS-aware queries only.",
+      "_install": "npx -y @supabase/mcp-server-supabase",
+      "_env": ["SUPABASE_ACCESS_TOKEN (personal access token, NOT service role)"],
+      "command": "npx",
+      "args": ["-y", "@supabase/mcp-server-supabase", "--read-only", "--project-ref=artjvjteengcypxngkgw"],
+      "env": { "SUPABASE_ACCESS_TOKEN": "${SUPABASE_ACCESS_TOKEN}" }
+    },
+    "linear": {
+      "_why": "Only enable if the team is using Linear to track issues. Maps tickets ↔ PRs ↔ RFCs.",
+      "_install": "npx -y mcp-linear",
+      "_env": ["LINEAR_API_KEY"],
+      "_optional": true
+    },
+    "figma": {
+      "_why": "Only enable if Figma files are linked from design specs. Lets Claude pull component metadata when implementing screens.",
+      "_install": "npx -y figma-developer-mcp",
+      "_env": ["FIGMA_API_KEY"],
+      "_optional": true
+    }
+  },
+  "_activation_steps": [
+    "1. Copy this file to .mcp.json.",
+    "2. Strip _why / _install / _env / _optional fields — those are docs only.",
+    "3. Move command/args/env to the top-level mcpServers object (see Claude Code docs).",
+    "4. Fill secrets in your shell env or via Claude Code's secret store.",
+    "5. Restart Claude Code; approve the new servers in the trust prompt."
+  ]
+}

@@ -9,6 +9,7 @@ export type InteractionType =
   | "reaction"
   | "share"
   | "citation_click"
+  | "external_link_open"
   | "skip"
   | "mute_topic";
 

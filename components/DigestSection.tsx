@@ -9,7 +9,7 @@ interface DigestSectionProps {
   accent?: boolean;
 }
 
-export function DigestSection({ label, description, icon: Icon, iconColor = "#c47c3a", accent }: DigestSectionProps) {
+export function DigestSection({ label, description, icon: Icon, iconColor = "#d18147", accent }: DigestSectionProps) {
   return (
     <View className={`px-5 pt-5 pb-2 ${accent ? "mt-1" : ""}`}>
       <View className="flex-row items-center gap-2">

@@ -9,76 +9,79 @@ module.exports = {
   theme: {
     extend: {
       colors: {
-        // Lumi design system — warm copper + deep teal
-        background: "#f9f5f0",
-        foreground: "#26211d",
+        // Lumi design system — warm copper + deep teal.
+        // Light-mode hex values are exact conversions of the web app's HSL
+        // tokens in lumi-news-digest/src/index.css. Keep in sync with
+        // constants/theme.ts (which exposes the same palette to JS code).
+        background: "#faf7f5",        // hsl(30 33% 97%)
+        foreground: "#2a2522",        // hsl(20 10% 15%)
 
         primary: {
-          DEFAULT: "#0f3438",
-          light: "#1a4f55",
-          foreground: "#f9f5f0",
+          DEFAULT: "#174145",         // hsl(185 50% 18%)
+          light: "#2e666b",           // hsl(185 40% 30%)
+          foreground: "#faf7f5",      // hsl(30 33% 97%)
         },
         accent: {
-          DEFAULT: "#c47c3a",
-          light: "#d49558",
-          dark: "#9e5f28",
-          foreground: "#f9f5f0",
+          DEFAULT: "#d18147",         // hsl(25 60% 55%)
+          light: "#dba270",           // hsl(28 60% 65%)
+          dark: "#995833",            // hsl(22 50% 40%)
+          foreground: "#faf7f5",
         },
         card: {
-          DEFAULT: "#f7f3ee",
-          foreground: "#26211d",
+          DEFAULT: "#f8f5f2",         // hsl(30 30% 96%)
+          foreground: "#2a2522",
         },
         muted: {
-          DEFAULT: "#ede8e1",
-          foreground: "#7a726c",
+          DEFAULT: "#f1edea",         // hsl(30 20% 93%)
+          foreground: "#8a7c75",      // hsl(20 8% 50%)
         },
-        border: "#e0d8d0",
-        input: "#e8e2d9",
+        border: "#e6e0da",            // hsl(30 20% 88%)
+        input: "#eae5e0",             // hsl(30 20% 90%)
 
         // Semantic state tokens
         success: {
           DEFAULT: "#3a7a52",
           light: "#4a9a65",
-          foreground: "#f9f5f0",
+          foreground: "#faf7f5",
         },
         warning: {
           DEFAULT: "#d97706",
-          foreground: "#f9f5f0",
+          foreground: "#faf7f5",
         },
         destructive: {
-          DEFAULT: "#dc2626",
-          foreground: "#f9f5f0",
+          DEFAULT: "#ef4444",         // hsl(0 84% 60%) — match web red-500
+          foreground: "#faf7f5",
         },
 
         // Domain tokens
         premium: {
           DEFAULT: "#c9900c",
           light: "#d4a827",
-          foreground: "#f9f5f0",
+          foreground: "#faf7f5",
         },
         companion: {
           DEFAULT: "#2a5d65",
-          foreground: "#f9f5f0",
+          foreground: "#faf7f5",
         },
         citation: {
           DEFAULT: "#4a6785",
-          foreground: "#f9f5f0",
+          foreground: "#faf7f5",
         },
 
-        // Semantic aliases
+        // Semantic aliases — match web's --copper/--teal/--cream variables
         teal: {
-          DEFAULT: "#0f3438",
-          light: "#1a4f55",
-          lighter: "#2d6b73",
+          DEFAULT: "#174145",         // hsl(185 50% 18%)
+          light: "#2e666b",           // hsl(185 40% 30%)
+          lighter: "#47979e",         // hsl(185 38% 45%) — used in dark progress bars
         },
         copper: {
-          DEFAULT: "#c47c3a",
-          light: "#d49558",
-          dark: "#9e5f28",
+          DEFAULT: "#c87941",         // hsl(25 55% 52%)
+          light: "#dba270",           // hsl(28 60% 65%)
+          dark: "#995833",            // hsl(22 50% 40%)
         },
         cream: {
-          DEFAULT: "#f9f5f0",
-          dark: "#ede8e1",
+          DEFAULT: "#faf7f5",         // hsl(30 33% 97%)
+          dark: "#f0ebe6",            // hsl(30 25% 92%)
         },
 
         // Dark mode surface tokens

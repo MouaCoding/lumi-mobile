@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from "react";
+import { useRef, useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -7,84 +7,113 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
+  Alert,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
-import { Send, Sparkles } from "lucide-react-native";
+import { Send, Sparkles, Trash2 } from "lucide-react-native";
+import * as Haptics from "expo-haptics";
 import { streamChat } from "@/lib/stream-chat";
+import { useChatStore } from "@/lib/chatStore";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
-interface ChatMessage {
-  id: string;
-  role: "user" | "assistant";
-  content: string;
-}
+const WELCOME_CONTENT =
+  "Hi, I'm Lumi ✦ Ask me anything about today's news, or tell me what topics you want to explore. I'll synthesize intelligence from trusted sources.";
 
-const WELCOME: ChatMessage = {
-  id: "0",
-  role: "assistant",
-  content:
-    "Hi, I'm Lumi ✦ Ask me anything about today's news, or tell me what topics you want to explore. I'll synthesize intelligence from trusted sources.",
-};
+const WELCOME_ID = "lumi-welcome";
 
 export default function ChatScreen() {
-  const [messages, setMessages] = useState<ChatMessage[]>([WELCOME]);
+  const { messages, addMessage, updateLastMessage, clearHistory } = useChatStore();
   const [input, setInput] = useState("");
   const [isStreaming, setIsStreaming] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
-  const { iconPrimary, placeholder } = useThemeColors();
+  const { iconPrimary, iconMuted, placeholder } = useThemeColors();
+
+  // The welcome message is shown when there are no persisted messages
+  const displayMessages =
+    messages.length === 0
+      ? [{ id: WELCOME_ID, role: "assistant" as const, content: WELCOME_CONTENT, timestamp: 0 }]
+      : messages;
 
   const handleSend = useCallback(async () => {
     const text = input.trim();
     if (!text || isStreaming) return;
 
-    const userMsg: ChatMessage = { id: Date.now().toString(), role: "user", content: text };
-    const next = [...messages, userMsg];
-    setMessages(next);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+
+    const userMsg = {
+      id: Date.now().toString(),
+      role: "user" as const,
+      content: text,
+      timestamp: Date.now(),
+    };
+    addMessage(userMsg);
     setInput("");
     setIsStreaming(true);
     setError(null);
+
+    // Build the message history to send (exclude welcome message, include new user msg)
+    const history = [
+      ...messages.filter((m) => m.id !== WELCOME_ID),
+      userMsg,
+    ].map((m) => ({ role: m.role, content: m.content }));
+
+    // Add placeholder assistant message for streaming
+    const assistantId = `ai-${Date.now()}`;
+    addMessage({ id: assistantId, role: "assistant", content: "", timestamp: Date.now(), isStreaming: true });
 
     let accumulated = "";
 
     try {
       await streamChat({
-        messages: next
-          .filter((m) => m.id !== "0")
-          .map((m) => ({ role: m.role, content: m.content })),
+        messages: history,
         onDelta: (chunk) => {
           accumulated += chunk;
-          setMessages((prev) => {
-            const last = prev[prev.length - 1];
-            if (last?.role === "assistant" && last.id.startsWith("ai-")) {
-              return prev.map((m, i) =>
-                i === prev.length - 1 ? { ...m, content: accumulated } : m,
-              );
-            }
-            return [...prev, { id: `ai-${Date.now()}`, role: "assistant", content: accumulated }];
-          });
+          updateLastMessage(accumulated, false);
           scrollRef.current?.scrollToEnd({ animated: false });
         },
         onDone: () => {
+          updateLastMessage(accumulated, true);
           setIsStreaming(false);
           scrollRef.current?.scrollToEnd({ animated: true });
         },
         functionName: "chat",
       });
-    } catch (e: any) {
+    } catch (e: unknown) {
       setIsStreaming(false);
-      setError(e.message ?? "Failed to reach Lumi. Please try again.");
+      // Remove the empty assistant placeholder on error
+      updateLastMessage("", true);
+      setError((e instanceof Error ? e.message : null) ?? "Failed to reach Lumi. Please try again.");
     }
-  }, [input, isStreaming, messages]);
+  }, [input, isStreaming, messages, addMessage, updateLastMessage]);
+
+  function handleClearHistory() {
+    Alert.alert(
+      "Clear conversation?",
+      "This will remove all messages from this chat.",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Clear",
+          style: "destructive",
+          onPress: () => {
+            clearHistory();
+            setError(null);
+          },
+        },
+      ],
+    );
+  }
 
   return (
-    <SafeAreaView className="flex-1 bg-background dark:bg-dark-background" edges={["top", "bottom"]}>
+    <ErrorBoundary>
+    <View className="flex-1 bg-background dark:bg-dark-background">
       {/* Header */}
       <View className="px-5 py-4 border-b border-border dark:border-dark-border flex-row items-center gap-3">
         <Sparkles size={18} color={iconPrimary} />
-        <View>
+        <View className="flex-1">
           <Text className="text-foreground dark:text-dark-foreground font-semibold text-base">
             Ask Lumi
           </Text>
@@ -92,13 +121,17 @@ export default function ChatScreen() {
             Powered by AI · grounded in trusted sources
           </Text>
         </View>
+        {messages.length > 0 && (
+          <Pressable onPress={handleClearHistory} className="p-1 active:opacity-70">
+            <Trash2 size={18} color={iconMuted} />
+          </Pressable>
+        )}
       </View>
 
       {/* Messages */}
       <KeyboardAvoidingView
         className="flex-1"
         behavior={Platform.OS === "ios" ? "padding" : undefined}
-        keyboardVerticalOffset={Platform.OS === "ios" ? 0 : 0}
       >
         <ScrollView
           ref={scrollRef}
@@ -107,7 +140,7 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
-          {messages.map((msg) => (
+          {displayMessages.map((msg) => (
             <View
               key={msg.id}
               className={`flex-row ${msg.role === "user" ? "justify-end" : "justify-start"}`}
@@ -137,8 +170,8 @@ export default function ChatScreen() {
             </View>
           ))}
 
-          {/* Streaming indicator */}
-          {isStreaming && messages[messages.length - 1]?.role !== "assistant" && (
+          {/* Streaming "Thinking…" indicator (only when no partial content yet) */}
+          {isStreaming && (messages[messages.length - 1]?.content ?? "") === "" && (
             <View className="flex-row items-center gap-3">
               <View className="w-7 h-7 rounded-full bg-primary/10 items-center justify-center flex-shrink-0">
                 <LumiAnimation state="orb-loading" size={16} />
@@ -177,10 +210,11 @@ export default function ChatScreen() {
             onPress={handleSend}
             disabled={isStreaming || !input.trim()}
           >
-            <Send size={18} color="#f9f5f0" />
+            <Send size={18} color="#faf7f5" />
           </Pressable>
         </View>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
+    </ErrorBoundary>
   );
 }

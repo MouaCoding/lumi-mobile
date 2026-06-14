@@ -163,7 +163,7 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
               onPress={handleSend}
               disabled={isStreaming || !input.trim()}
             >
-              <Send size={16} color="#f9f5f0" />
+              <Send size={16} color="#faf7f5" />
             </Pressable>
           </View>
         </KeyboardAvoidingView>

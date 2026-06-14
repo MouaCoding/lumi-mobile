@@ -1,8 +1,5 @@
 import { supabase } from '@/lib/supabase';
-
-const SUPABASE_URL = 'https://artjvjteengcypxngkgw.supabase.co';
-const SUPABASE_ANON_KEY =
-  'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFydGp2anRlZW5nY3lweG5na2d3Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzQ0MTE2MDgsImV4cCI6MjA4OTk4NzYwOH0.PYxhRj5LLwMxSJECNg5aaARg4Z3XGmFD4SQdER9YbfU';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/config';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
@@ -49,7 +46,14 @@ export async function streamChat({
 
   if (!resp.ok) {
     const errorData = await resp.json().catch(() => ({ error: 'Unknown error' }));
-    throw new Error(errorData.error || `HTTP ${resp.status}`);
+    const message = errorData.error || `HTTP ${resp.status}`;
+    const err = new Error(message) as Error & { type?: string; creditsUsed?: number; creditsLimit?: number };
+    if (errorData.type === 'credits_exhausted') {
+      err.type = 'credits_exhausted';
+      err.creditsUsed = errorData.creditsUsed;
+      err.creditsLimit = errorData.creditsLimit;
+    }
+    throw err;
   }
 
   // Fallback: body streaming not available (older RN / some Android)

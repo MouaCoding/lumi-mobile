@@ -33,6 +33,13 @@ yarn-error.*
 .env*.local
 .env
 
+# EAS / store credentials — never commit
+google-services.json
+google-play-service-account.json
+AuthKey_*.p8
+*.aab
+*.ipa
+
 # typescript
 *.tsbuildinfo
 

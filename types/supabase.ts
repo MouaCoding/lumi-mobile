@@ -409,10 +409,13 @@ export type Database = {
       }
       digests: {
         Row: {
+          actionable_takeaways: Json | null
           category_slug: Database["public"]["Enums"]["category_slug"]
           created_at: string
+          cross_topic_insights: string | null
           digest_date: string
           digest_type: Database["public"]["Enums"]["digest_type"]
+          emerging_signals: Json | null
           generation_model: string | null
           generation_prompt_version: string | null
           id: string
@@ -422,10 +425,13 @@ export type Database = {
           updated_at: string
         }
         Insert: {
+          actionable_takeaways?: Json | null
           category_slug: Database["public"]["Enums"]["category_slug"]
           created_at?: string
+          cross_topic_insights?: string | null
           digest_date?: string
           digest_type?: Database["public"]["Enums"]["digest_type"]
+          emerging_signals?: Json | null
           generation_model?: string | null
           generation_prompt_version?: string | null
           id?: string
@@ -435,10 +441,13 @@ export type Database = {
           updated_at?: string
         }
         Update: {
+          actionable_takeaways?: Json | null
           category_slug?: Database["public"]["Enums"]["category_slug"]
           created_at?: string
+          cross_topic_insights?: string | null
           digest_date?: string
           digest_type?: Database["public"]["Enums"]["digest_type"]
+          emerging_signals?: Json | null
           generation_model?: string | null
           generation_prompt_version?: string | null
           id?: string
@@ -1032,13 +1041,17 @@ export type Database = {
           created_at: string
           id: string
           image_url: string | null
+          importance_score: number | null
           is_sensitive: boolean
           moderation_status: Database["public"]["Enums"]["moderation_status"]
           published_at: string | null
           read_time_minutes: number
           slug: string
+          source_count: number | null
+          story_type: string | null
           summary: string
           title: string
+          trend_context: string | null
           updated_at: string
           why_it_matters: string | null
         }
@@ -1049,13 +1062,17 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          importance_score?: number | null
           is_sensitive?: boolean
           moderation_status?: Database["public"]["Enums"]["moderation_status"]
           published_at?: string | null
           read_time_minutes?: number
           slug: string
+          source_count?: number | null
+          story_type?: string | null
           summary: string
           title: string
+          trend_context?: string | null
           updated_at?: string
           why_it_matters?: string | null
         }
@@ -1066,13 +1083,17 @@ export type Database = {
           created_at?: string
           id?: string
           image_url?: string | null
+          importance_score?: number | null
           is_sensitive?: boolean
           moderation_status?: Database["public"]["Enums"]["moderation_status"]
           published_at?: string | null
           read_time_minutes?: number
           slug?: string
+          source_count?: number | null
+          story_type?: string | null
           summary?: string
           title?: string
+          trend_context?: string | null
           updated_at?: string
           why_it_matters?: string | null
         }
@@ -1182,6 +1203,36 @@ export type Database = {
         }
         Relationships: []
       }
+      user_credits: {
+        Row: {
+          id: string
+          user_id: string
+          credits_used: number
+          credits_limit: number
+          reset_at: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          user_id: string
+          credits_used?: number
+          credits_limit?: number
+          reset_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          user_id?: string
+          credits_used?: number
+          credits_limit?: number
+          reset_at?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       user_preferences: {
         Row: {
           created_at: string
@@ -1195,6 +1246,7 @@ export type Database = {
           updated_at: string
           user_id: string
           weekly_deep_dive: boolean
+          weekly_delivery_day: string
         }
         Insert: {
           created_at?: string
@@ -1208,6 +1260,7 @@ export type Database = {
           updated_at?: string
           user_id: string
           weekly_deep_dive?: boolean
+          weekly_delivery_day?: string
         }
         Update: {
           created_at?: string
@@ -1221,6 +1274,7 @@ export type Database = {
           updated_at?: string
           user_id?: string
           weekly_deep_dive?: boolean
+          weekly_delivery_day?: string
         }
         Relationships: []
       }

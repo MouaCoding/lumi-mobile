@@ -14,7 +14,7 @@ export function CrossTopicInsight({ insight }: CrossTopicInsightProps) {
       style={SHADOWS.soft}
     >
       <View className="flex-row items-center gap-2 mb-2">
-        <Link2 size={13} color="#0f3438" />
+        <Link2 size={13} color="#174145" />
         <Text className="text-primary dark:text-teal-lighter text-xs font-semibold uppercase tracking-widest">
           Connecting the dots
         </Text>

@@ -54,7 +54,7 @@ export function EmergingSignalCard({ signal, isStory }: EmergingSignalCardProps)
         {/* Discovery pill + bookmark */}
         <View className="flex-row items-center justify-between mb-2">
           <View className="flex-row items-center gap-1.5">
-            <TrendingUp size={12} color="#0f3438" />
+            <TrendingUp size={12} color="#174145" />
             <Text className="text-primary dark:text-teal-lighter text-[10px] font-semibold uppercase tracking-widest">
               {signal.category_hint ? signal.category_hint : "Emerging"}
             </Text>

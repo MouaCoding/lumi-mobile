@@ -4,8 +4,9 @@ import {
   ScrollView,
   Pressable,
   Share,
-  Linking,
+  Alert,
 } from "react-native";
+import * as WebBrowser from "expo-web-browser";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useEffect, useRef } from "react";
@@ -26,6 +27,7 @@ import { SourceBadge } from "@/components/ui/SourceBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { ReactionPicker } from "@/components/ReactionPicker";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 function ConfidenceBadge({ level }: { level: string }) {
   const bgStyles: Record<string, string> = {
@@ -116,6 +118,27 @@ export default function StoryScreen() {
     await toggleBookmarkMutation.mutateAsync({ storyId: id, bookmarked: isBookmarked });
   };
 
+  const handleOpenSource = async (url: string, sourceName?: string) => {
+    const safeUrl = /^https?:\/\//i.test(url) ? url : `https://${url}`;
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    track({
+      storyId: id,
+      categorySlug: story?.category_slug ?? undefined,
+      interactionType: "external_link_open",
+      metadata: { url: safeUrl, source: sourceName ?? "" },
+    });
+    try {
+      await WebBrowser.openBrowserAsync(safeUrl, {
+        presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
+        controlsColor: "#174145",
+        toolbarColor: "#faf7f5",
+        showTitle: true,
+      });
+    } catch {
+      Alert.alert("Could not open link", "Please try again or check your connection.");
+    }
+  };
+
   const handleShare = async () => {
     if (!story) return;
     const firstCitation = citations?.[0] as any;
@@ -153,11 +176,12 @@ export default function StoryScreen() {
   }
 
   return (
+    <ErrorBoundary>
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background" edges={["top", "bottom"]}>
       {/* Top bar */}
       <View className="flex-row items-center justify-between px-5 py-3 border-b border-border dark:border-dark-border">
         <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1">
-          <ArrowLeft size={16} color="#c47c3a" />
+          <ArrowLeft size={16} color="#d18147" />
           <Text className="text-accent text-base">Back</Text>
         </Pressable>
         <View className="flex-row gap-4">
@@ -194,20 +218,45 @@ export default function StoryScreen() {
         <Text className="text-2xl font-display text-primary dark:text-dark-foreground leading-snug mb-3">{story.title}</Text>
 
         {/* Meta */}
-        <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mb-5">
-          {story.published_at
-            ? new Date(story.published_at).toLocaleDateString("en-US", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              })
-            : ""}
-          {(story as any).read_time_minutes ? ` · ${(story as any).read_time_minutes} min read` : ""}
-        </Text>
+        <View className="flex-row items-center justify-between mb-5">
+          <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">
+            {story.published_at
+              ? new Date(story.published_at).toLocaleDateString("en-US", {
+                  month: "long",
+                  day: "numeric",
+                  year: "numeric",
+                })
+              : ""}
+            {(story as any).read_time_minutes ? ` · ${(story as any).read_time_minutes} min read` : ""}
+          </Text>
+          {citations && (citations as any[])[0]?.source_url && (
+            <Pressable
+              onPress={() => {
+                const c = (citations as any[])[0];
+                handleOpenSource(c.source_url, c.source_name);
+              }}
+              className="flex-row items-center gap-1 active:opacity-70"
+            >
+              <Text className="text-accent text-xs font-medium">Read original</Text>
+              <ExternalLink size={12} color="#d18147" />
+            </Pressable>
+          )}
+        </View>
 
         {/* Summary */}
         {story.summary && (
           <Text className="text-foreground dark:text-dark-foreground text-base leading-relaxed mb-6">{story.summary}</Text>
+        )}
+
+        {/* Why it matters — surfaced immediately after the summary so the
+            personalized hook is the second thing the reader sees. */}
+        {(story as any).why_it_matters && (
+          <View className="bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4 mb-6">
+            <Text className="text-primary dark:text-teal-lighter font-semibold mb-2">Why it matters</Text>
+            <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
+              {(story as any).why_it_matters}
+            </Text>
+          </View>
         )}
 
         {/* Bullet summary — DB field is bullet_summary (string[]) */}
@@ -220,16 +269,6 @@ export default function StoryScreen() {
                 <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed flex-1">{b}</Text>
               </View>
             ))}
-          </View>
-        )}
-
-        {/* Why it matters */}
-        {(story as any).why_it_matters && (
-          <View className="bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4 mb-6">
-            <Text className="text-primary dark:text-teal-lighter font-semibold mb-2">Why it matters</Text>
-            <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
-              {(story as any).why_it_matters}
-            </Text>
           </View>
         )}
 
@@ -297,16 +336,7 @@ export default function StoryScreen() {
                 <Pressable
                   key={c.id}
                   className="flex-row items-center gap-3 bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-xl p-3 active:opacity-70"
-                  onPress={() => {
-                    track({
-                      storyId: id,
-                      categorySlug: story?.category_slug ?? undefined,
-                      interactionType: "citation_click",
-                      metadata: { source_name: c.source_name },
-                    });
-                    const u = c.source_url;
-                    Linking.openURL(/^https?:\/\//i.test(u) ? u : `https://${u}`);
-                  }}
+                  onPress={() => handleOpenSource(c.source_url, c.source_name)}
                 >
                   <View className="w-6 h-6 rounded-full bg-muted dark:bg-dark-muted items-center justify-center">
                     <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs font-bold">{c.citation_order}</Text>
@@ -323,7 +353,7 @@ export default function StoryScreen() {
                       </Text>
                     )}
                   </View>
-                  <ExternalLink size={14} color="#c47c3a" />
+                  <ExternalLink size={14} color="#d18147" />
                 </Pressable>
               ))}
             </View>
@@ -331,5 +361,6 @@ export default function StoryScreen() {
         )}
       </ScrollView>
     </SafeAreaView>
+    </ErrorBoundary>
   );
 }

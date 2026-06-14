@@ -195,7 +195,7 @@ export default function NotificationsScreen() {
               >
                 <View className="flex-row items-center gap-3 mb-2">
                   <View className="w-11 h-11 rounded-full bg-accent items-center justify-center">
-                    <Sparkles size={20} color="#f9f5f0" />
+                    <Sparkles size={20} color="#faf7f5" />
                   </View>
                   <View>
                     <Text className="text-foreground dark:text-dark-foreground font-semibold text-base">
@@ -307,7 +307,7 @@ export default function NotificationsScreen() {
                   onPress={handleNext}
                   disabled={saving}
                 >
-                  <Sparkles size={14} color="#f9f5f0" />
+                  <Sparkles size={14} color="#faf7f5" />
                   <Text className="text-primary-foreground font-semibold text-sm">
                     {saving ? "Saving…" : "Set this up ✦"}
                   </Text>
@@ -332,7 +332,7 @@ export default function NotificationsScreen() {
                 onPress={handleSend}
                 disabled={isStreaming || !input.trim()}
               >
-                <Send size={18} color="#f9f5f0" />
+                <Send size={18} color="#faf7f5" />
               </Pressable>
             </View>
 

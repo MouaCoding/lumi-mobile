@@ -1,0 +1,226 @@
+# Lumi Mobile — Architecture
+
+This document explains how the mobile client is structured. Rules live in [CLAUDE.md](../CLAUDE.md); this is the "why and where."
+
+Companion documents:
+- [docs/FEATURES.md](FEATURES.md) — implemented feature inventory
+- [docs/DIGEST_CONTENT_PHILOSOPHY.md](DIGEST_CONTENT_PHILOSOPHY.md) — content/voice rules
+- [docs/RFCs/](RFCs/) — RFC plans
+- [docs/adr/](adr/) — first-class architectural decisions
+
+---
+
+## 1. High level
+
+Lumi Mobile is an Expo / React Native client (no separate native modules beyond Expo's). It consumes:
+
+- **Supabase** (`artjvjteengcypxngkgw`) — Postgres + Auth + RLS + Edge Functions, shared with the parent web app at `../`.
+- **Stripe** — `@stripe/stripe-react-native` PaymentSheet, against the same Stripe product as the web app.
+- **AI** — OpenAI API, mediated by Supabase edge functions (no direct LLM keys in the client). Migration tracked in [RFCs/RFC-011-OpenAI-Migration.md](RFCs/RFC-011-OpenAI-Migration.md).
+
+There is **no server in this repo**. All business logic that isn't a screen lives in edge functions inside the parent web project.
+
+---
+
+## 2. Route tree (`app/`)
+
+`expo-router` v55 builds the route tree from file paths.
+
+```
+app/
+├── _layout.tsx                 # Root: GestureHandler → SafeArea → Query → Stripe providers + AuthGate
+├── +not-found.tsx
+├── (auth)/
+│   ├── _layout.tsx
+│   ├── welcome.tsx             # Hero + Get started / Sign in CTAs
+│   ├── sign-up.tsx
+│   └── sign-in.tsx
+├── (onboarding)/               # 5-step flow; inaccessible after onboarding_completed=true
+│   ├── _layout.tsx
+│   ├── topics.tsx              # Step 1 — category multi-select
+│   ├── tone.tsx                # Step 2 — AI tone selection
+│   ├── schedule.tsx            # Step 3 — daily/weekly + delivery time + channels
+│   ├── notifications.tsx       # Step 4 — AI-guided chat or manual setup
+│   └── preview.tsx             # Step 5 — first digest generation + onboarding completion
+├── (tabs)/
+│   ├── _layout.tsx             # 5-tab bar
+│   ├── index.tsx               # Feed: digest summary + story list + inline AI chat toggle
+│   ├── chat.tsx                # Dedicated streaming chat
+│   ├── archive.tsx             # Past daily + weekly digests sorted by date
+│   ├── library.tsx             # Bookmarked stories
+│   └── settings.tsx            # Profile, subscription, preferences, channels, sign-out
+├── notifications/
+│   └── index.tsx               # Notification center entry
+├── settings/                   # Sub-screens reachable from Settings tab
+│   ├── topics.tsx
+│   ├── tone.tsx
+│   ├── schedule.tsx
+│   └── notifications.tsx
+└── story/[id].tsx              # Story detail: summary, why-it-matters, reactions, citations
+```
+
+**Adding a new top-level route group requires updating `<AuthGate>` segment checks in [app/_layout.tsx](../app/_layout.tsx).**
+
+---
+
+## 3. Provider tree
+
+`app/_layout.tsx` wraps the app in:
+
+1. `GestureHandlerRootView`
+2. `SafeAreaProvider`
+3. `QueryClientProvider` (from [lib/query-client.ts](../lib/query-client.ts))
+4. `MaybeStripeProvider` (no-ops when `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` is missing — warns in dev only)
+5. `NotificationProvider` + `PushProvider` (from [features/notifications/providers/](../features/notifications/providers/))
+6. `<AuthGate>` — wraps the route tree, watches `useSegments()`, redirects on every segment change
+
+---
+
+## 4. Auth flow
+
+1. `lib/supabase.ts` constructs the Supabase client with `SecureStoreAdapter`.
+2. `hooks/useAuth.ts` calls `supabase.auth.getSession()` + subscribes to `onAuthStateChange`. On every event it hydrates Zustand (`lib/store.ts`) with `userId`, `onboardingCompleted`, premium status (via `check-subscription` edge function).
+3. `<AuthGate>` reads Zustand and decides redirect:
+   - Not authenticated → `/(auth)/welcome`
+   - Authenticated, onboarding incomplete → `/(onboarding)/topics`
+   - Authenticated & onboarded but stuck in `(auth)` / `(onboarding)` → `/(tabs)/`
+
+### Session persistence — `SecureStoreAdapter`
+
+`expo-secure-store` caps values at ~2 KB on Android, and Supabase JWT refresh tokens exceed that. `lib/supabase.ts` defines:
+
+- `{key}_chunks` — count of chunks
+- `{key}_chunk_0..N` — payload chunks (max `CHUNK_SIZE = 1900`)
+
+All three methods (`getItem` / `setItem` / `removeItem`) must stay in sync — changing the chunk size or naming convention will silently corrupt existing user sessions.
+
+---
+
+## 5. State management
+
+| Layer | Holder | Persisted? | Source of truth |
+|-------|--------|------------|-----------------|
+| Auth session | Supabase JS → SecureStore | yes, via `SecureStoreAdapter` | Supabase |
+| Global app state | Zustand `lib/store.ts` | **no** | Re-derived from Supabase on cold start via `useAuth` |
+| Feature-local state | e.g. `features/notifications/stores/notificationStore.ts` | varies | Self-managed |
+| Chat state | `lib/chatStore.ts` | no | Server is canonical (RFC-005 persistence) |
+| Server data | TanStack Query | RAM cache only | Supabase |
+
+**Why no Zustand persistence?** Avoids stale auth state on app open. Cold start delegates rehydration to `useAuth`. Trade-off: a brief un-authed flash is possible if Supabase init is slow — masked by `AppSplashScreen`.
+
+---
+
+## 6. Server data flow
+
+```
+mobile app (React Query)
+    │
+    │ supabase-js (anon key + user JWT)
+    ▼
+Supabase Postgres (RLS-filtered)
+    │
+    │ also reachable via:
+    ▼
+edge functions (Deno) — generate-digest, chat, check-subscription, create-checkout, customer-portal, notification-ai, delete-account
+    │
+    ▼
+external: OpenAI API, Stripe, RSS feeds
+```
+
+- All queries go through hooks in `hooks/` (and `features/<name>/hooks/`).
+- Query key convention: `['entity', ...params]`.
+- Default `staleTime: 5min`, `refetchOnWindowFocus: false`.
+- Mutations update Zustand optimistically, then call the mutation, then invalidate query keys on success.
+
+---
+
+## 7. AI chat streaming
+
+[lib/stream-chat.ts](../lib/stream-chat.ts) handles SSE from edge functions:
+
+1. `fetch` with `Authorization: Bearer <session?.access_token ?? anonKey>`.
+2. `resp.body.getReader()` to consume chunks; fall back to `resp.text()` if body is unavailable (older Android).
+3. Caller appends each chunk to its UI state (used by both `components/DigestAIChat.tsx` on the feed and `app/(tabs)/chat.tsx`).
+
+**Failure modes:** network drop mid-stream → reader rejects → component shows a recoverable error. Token rotation mid-stream → request fails with 401 → retry once via fresh `getSession()`.
+
+---
+
+## 8. Digest config parsing
+
+[lib/digest-config-types.ts](../lib/digest-config-types.ts) mirrors the web app's types verbatim:
+
+- `parseDigestConfigFromMessage(text)` extracts a `DigestConfig` from AI responses wrapped in ` ```digest_config ``` ` fences.
+- `validateDigestConfig(config)` returns an array of error strings.
+
+**This is a pure module** — no React, no Supabase imports. Tests should be straightforward to add (currently uncovered — see `docs/RFCs/RFC-009-Unit-Test-Suite.md`).
+
+---
+
+## 9. User preferences normalization
+
+[lib/userPreferences.ts](../lib/userPreferences.ts) handles writes to `user_preferences`:
+
+- `normalizeTopics()` maps aliases (`tech` → `technology`) and filters against the 9 valid category slugs.
+- `normalizeChannels()` maps `app` → `in_app`.
+- `persistUserPreferences()` is the single write entry point — every settings/onboarding screen funnels through it.
+
+---
+
+## 10. Stripe billing
+
+[hooks/useSubscription.ts](../hooks/useSubscription.ts) calls the shared `create-checkout` edge function with `{ mode: "payment_sheet" }`. The function (in `../supabase/functions/create-checkout/`) branches:
+
+- **`payment_sheet`** (mobile) — creates a subscription with `payment_behavior: 'default_incomplete'`, returns `clientSecret` (PaymentIntent), `ephemeralKey`, `customerId`, `subscriptionId`.
+- **default** (web) — returns the embedded Checkout Session `clientSecret`.
+
+The Stripe key flows via `app.config.ts → extra.stripePublishableKey ← EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Never hard-coded in source.
+
+Webhook handling (real-time entitlement sync) is delivered by RFC-007 — see `docs/RFCs/RFC-007-Stripe-Webhook.md`.
+
+---
+
+## 11. Notifications
+
+`features/notifications/` is a self-contained module:
+
+- `services/notificationService.ts`, `services/pushService.ts` — APNs/FCM via `expo-notifications`
+- `providers/NotificationProvider.tsx`, `providers/PushProvider.tsx` — wired into the root layout
+- `hooks/*` — TanStack Query reads + permission state
+- `screens/NotificationCenter.tsx`, `screens/NotificationSettings.tsx`
+- `stores/notificationStore.ts` — Zustand-backed local UI state
+- `utils/quietHours.ts`, `utils/deepLinking.ts`, `utils/analytics.ts`
+
+This is the only module with tests today (4 files in `features/notifications/__tests__/`).
+
+---
+
+## 12. Shared with the web app
+
+| Concern | How it's shared | Risk |
+|---------|----------------|------|
+| Supabase project | Same project ID (`artjvjteengcypxngkgw`) | Schema migrations must run for both clients |
+| RLS policies | Same policies; mobile uses anon + user JWT | Bypassing RLS would break parity |
+| DB types | `types/supabase.ts` is a **manual copy** of `../src/integrations/supabase/types.ts` | Drift is silent — establish a re-copy step in the migration runbook |
+| Edge functions | `chat`, `notification-ai`, `generate-digest`, `check-subscription`, `create-checkout`, `customer-portal`, `delete-account` | Mobile sends `Authorization: Bearer <session>` (RFC-006) |
+| Design tokens | `tailwind.config.js` hex values map to the web app's HSL tokens in `../src/index.css` | Tokens are duplicated; drift requires manual sync |
+
+---
+
+## 13. Build & deploy
+
+- **Local dev:** `npm start` (Expo Dev Tools), `npm run ios` / `android` / `web`.
+- **Native build:** EAS Build (`eas build --profile preview|production`).
+- **Submission:** EAS Submit → App Store Connect / Google Play.
+- **Web build:** Metro static output (`output: "static"` in `app.config.ts:31`); not the production web app — that lives in `../`.
+- **Sentry:** source maps uploaded as a post-build EAS hook (RFC-008).
+
+---
+
+## 14. Things that aren't documented yet
+
+- Push token registration → `device_tokens` table contract (README references it as a TODO).
+- OAuth (Apple, Google) via `expo-auth-session` — RFC-002.
+- LargeSecureStore migration path if SecureStore chunking becomes a maintenance burden.
+
+These are the right places to write a follow-up ADR before implementing.

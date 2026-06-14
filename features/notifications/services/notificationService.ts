@@ -1,6 +1,7 @@
 import { supabase } from "@/lib/supabase";
 import type {
   AppNotification,
+  DeliveryChannel,
   DeviceTokenRegistration,
   NotificationPreferences,
 } from "../types";
@@ -25,9 +26,16 @@ export async function fetchNotifications(
   const from = page * PAGE_SIZE;
   const to = from + PAGE_SIZE - 1;
 
+  // Defense-in-depth: filter by the authenticated user explicitly instead of
+  // trusting RLS alone. A single RLS regression would otherwise expose every
+  // user's notifications through this unscoped read.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Not authenticated");
+
   let query = (supabase as any)
     .from("notifications")
     .select("*", { count: "exact" })
+    .eq("user_id", session.user.id)
     .order("created_at", { ascending: false })
     .range(from, to);
 
@@ -46,9 +54,14 @@ export async function fetchNotifications(
 }
 
 export async function fetchUnreadCount(): Promise<number> {
+  // Defense-in-depth: scope to the authenticated user, not RLS alone.
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) return 0;
+
   const { count, error } = await (supabase as any)
     .from("notifications")
     .select("*", { count: "exact", head: true })
+    .eq("user_id", session.user.id)
     .eq("read", false);
 
   if (error) throw error;
@@ -101,6 +114,36 @@ export async function removeDeviceToken(expoPushToken?: string): Promise<void> {
       "x-http-method-override": "DELETE",
     },
   });
+}
+
+// Inserts a notification row for the current user. Used by the dev-only
+// "Send test notification" panel to exercise the full pipeline:
+// Realtime → in-app banner → local OS notification (in Expo Go) → backend
+// email/push fan-out (whichever channels are included).
+export async function sendTestNotification(params: {
+  channels: DeliveryChannel[];
+  type?: AppNotification["type"];
+  title?: string;
+  body?: string;
+}): Promise<void> {
+  const { channels, type = "daily_digest_ready", title, body } = params;
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Not authenticated");
+
+  const { error } = await (supabase as any).from("notifications").insert({
+    user_id: user.id,
+    type,
+    title: title ?? "Test notification",
+    body:
+      body ??
+      `Sent via ${channels.join(" + ")} at ${new Date().toLocaleTimeString()}`,
+    data: { test: true },
+    priority: "normal",
+    delivery_channels: channels,
+    read: false,
+  });
+
+  if (error) throw error;
 }
 
 export async function fetchNotificationPreferences(): Promise<NotificationPreferences | null> {

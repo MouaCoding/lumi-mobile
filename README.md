@@ -1,16 +1,18 @@
 # Lumi Mobile
 
-AI-powered personalized news digest — mobile app companion to [`lumi-news-digest`](../lumi-news-digest).
+AI-powered personalized news digest — Expo / React Native client. The Supabase backend, RLS policies, and edge functions are shared with the web app at `../`.
+
+For workflow, rules, and architecture, start with [CLAUDE.md](CLAUDE.md), [CONTRIBUTING.md](CONTRIBUTING.md), and [docs/architecture.md](docs/architecture.md).
 
 ## Stack
 
-- **Expo 54** + **React Native 0.76**
-- **expo-router 4** — file-based routing in `app/`
-- **NativeWind 4** — Tailwind CSS for React Native (palette in `tailwind.config.js`)
-- **Supabase JS** with `expo-secure-store` adapter for encrypted session persistence
+- **Expo SDK 55** + **React Native 0.83** (new architecture enabled)
+- **expo-router 55** — file-based routing in `app/`
+- **NativeWind 4** + **Tailwind 3** — design tokens in `tailwind.config.js`
+- **Supabase JS** with custom `SecureStoreAdapter` (chunks JWTs >1900 bytes for Android)
 - **TanStack Query 5** — server state and caching
-- **Stripe React Native** PaymentSheet — premium subscription checkout
-- **Zustand** — global app state (mirrors web app's `store.ts`)
+- **Stripe React Native** PaymentSheet — subscription checkout
+- **Zustand** — global app state (not persisted; cold-start re-hydrates from Supabase)
 
 ## Getting started
 

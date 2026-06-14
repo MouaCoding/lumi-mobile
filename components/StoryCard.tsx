@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { Bookmark, Check, BarChart2 } from "lucide-react-native";
+import { Bookmark, Check, BarChart2, Sparkles } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
 import { useToggleBookmark } from "@/hooks/useStories";
 import { CATEGORIES } from "@/constants/categories";
@@ -57,6 +57,19 @@ interface StoryCardProps {
     trend_context?: string | null;
   };
   variant?: "default" | "compact" | "featured";
+  /** Topics the user follows — used to derive the "Picked for your interest in X" signal. */
+  userTopics?: string[];
+}
+
+function PersonalizationSignal({ topicName }: { topicName: string }) {
+  return (
+    <View className="flex-row items-center gap-1 mb-2">
+      <Sparkles size={10} color="#d18147" />
+      <Text className="text-accent text-[10px] font-semibold uppercase tracking-wider">
+        Picked for your interest in {topicName}
+      </Text>
+    </View>
+  );
 }
 
 function timeAgo(published_at?: string | null): string {
@@ -68,7 +81,7 @@ function timeAgo(published_at?: string | null): string {
   return `${Math.floor(hours / 24)}d ago`;
 }
 
-export function StoryCard({ story, variant = "default" }: StoryCardProps) {
+export function StoryCard({ story, variant = "default", userTopics }: StoryCardProps) {
   const router = useRouter();
   const { userId, bookmarks, toggleBookmark } = useAppStore();
   const { iconPrimary } = useThemeColors();
@@ -76,6 +89,19 @@ export function StoryCard({ story, variant = "default" }: StoryCardProps) {
   const toggleMutation = useToggleBookmark(userId);
 
   const categoryMeta = CATEGORIES.find((c) => c.slug === story.category_slug);
+
+  // Show the personalization signal only when the user has explicit topics AND
+  // this story's category matches one of them. Avoids the meaningless "picked
+  // for your interest in everything" case when the feed falls back to all
+  // categories on a brand-new account.
+  const showPersonalizationSignal =
+    variant !== "compact" &&
+    !!story.category_slug &&
+    !!userTopics?.length &&
+    userTopics.length < CATEGORIES.length &&
+    userTopics.includes(story.category_slug);
+  const personalizationTopicName =
+    showPersonalizationSignal ? (categoryMeta?.name ?? story.category_slug ?? "") : "";
 
   const handleBookmark = async (e: any) => {
     e.stopPropagation?.();
@@ -136,6 +162,10 @@ export function StoryCard({ story, variant = "default" }: StoryCardProps) {
               </View>
             )}
           </View>
+
+          {showPersonalizationSignal && (
+            <PersonalizationSignal topicName={personalizationTopicName} />
+          )}
 
           {/* Title */}
           <Text className="text-foreground dark:text-dark-foreground font-display text-xl leading-snug mb-3" numberOfLines={3}>
@@ -205,6 +235,10 @@ export function StoryCard({ story, variant = "default" }: StoryCardProps) {
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">{timeAgo(story.published_at)}</Text>
           </View>
         </View>
+
+        {showPersonalizationSignal && (
+          <PersonalizationSignal topicName={personalizationTopicName} />
+        )}
 
         {/* Title */}
         <Text

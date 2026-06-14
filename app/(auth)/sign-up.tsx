@@ -34,17 +34,21 @@ export default function SignUpScreen() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email: email.trim(),
       password,
       options: {
         data: { full_name: name.trim() || undefined },
       },
     });
-    setLoading(false);
     if (error) {
+      setLoading(false);
       Alert.alert("Sign up failed", error.message);
+    } else if (data.session) {
+      // Email confirmation is disabled — session is live; AuthGate will
+      // navigate away once useAuth finishes syncing the profile.
     } else {
+      setLoading(false);
       Alert.alert(
         "Check your email",
         "We sent a confirmation link to activate your account."

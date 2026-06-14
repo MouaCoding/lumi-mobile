@@ -1,133 +1,72 @@
-# CLAUDE.md
+# Lumi Mobile
 
-This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+Expo / React Native client for Lumi, an AI-powered personalized news digest. Shares the Supabase backend, RLS policies, and edge functions with the web app at `../`. **File index in @docs/SITEMAP.md — consult first to locate a route/component/hook before grepping.** Architecture detail in @docs/architecture.md. Feature inventory in @docs/FEATURES.md. Active RFCs in @docs/RFCs/.
 
-## Project Overview
-
-**Lumi Mobile** is the Expo / React Native client for Lumi, an AI-powered personalized news digest. It shares a Supabase backend, RLS policies, and edge functions with the web app at `../` (the parent directory is the web app, not a sibling `lumi-news-digest/`).
-
-- **Stack:** Expo 54 + React Native 0.76, expo-router 4 (file-based routing)
-- **Styling:** NativeWind 4 (Tailwind for RN)
-- **State:** Zustand (global) + TanStack Query 5 (server)
-- **Auth:** Supabase JS with a custom `expo-secure-store` adapter
-- **Billing:** `@stripe/stripe-react-native` PaymentSheet
+## Stack
+- **App:** Expo SDK 55 · React Native 0.83 · expo-router 55 (file-based routes in `app/`) · new architecture on by default
+- **Styling:** NativeWind 4 (Tailwind for RN) · tokens in `tailwind.config.js` · cream/teal/copper palette
+- **State:** Zustand (global, `lib/store.ts`) · TanStack Query 5 (server) · Supabase Auth (session in `expo-secure-store`)
+- **Auth/DB:** `@supabase/supabase-js` via custom `SecureStoreAdapter` in `lib/supabase.ts` (chunks values >1900 bytes — Android SecureStore caps at ~2KB)
+- **Billing:** `@stripe/stripe-react-native` PaymentSheet · client secret from the shared `create-checkout` edge function
 
 ## Commands
-
 ```bash
-npm install         # install deps
-npm start           # Expo Dev Tools (QR for Expo Go)
-npm run ios         # iOS simulator
-npm run android     # Android emulator
-npm run web         # web bundler (Metro)
-npm run lint        # expo lint
-npm test            # jest --watchAll (jest-expo not yet installed — script will fail until added)
+npm install            # install deps (runs postinstall patch for react-native-css-interop)
+npm start              # Expo Dev Tools — QR for Expo Go
+npm run ios            # iOS simulator
+npm run android        # Android emulator
+npm run web            # web bundler (Metro static)
+npm run lint           # expo lint (flat config)
+npm run typecheck      # tsc --noEmit (strict)
+npm test               # jest (single run)
+npm run test:watch     # jest --watchAll (interactive)
+npm run test:ci        # jest --ci --runInBand (CI / hooks)
 ```
+Single-file test: `npx jest path/to/file.test.ts`.
 
-## Architecture
+## Code style
+- TypeScript strict (`tsconfig.json`). Path alias `@/*` → project root (no Babel plugin — Expo SDK 52+).
+- Components PascalCase, hooks `useFoo`, modules camelCase. Files colocate with their feature folder under `features/<name>/`.
+- Tailwind utility classes via NativeWind. Press feedback uses `Pressable` + `active:opacity-*` — never `TouchableOpacity`.
+- Haptics on user-initiated mutations: `Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)`.
+- Never hardcode hex colors in components — use Tailwind tokens from `tailwind.config.js`.
 
-### Route Tree
+## Architecture rules
+- **Auth gate** (`app/_layout.tsx`): `<AuthGate>` watches `useSegments()` and redirects on every segment change. Adding a new top-level route group requires updating its segment checks.
+- **Server reads** go through TanStack Query hooks in `hooks/`. Query key: `['entity', ...params]`. `enabled` guards conditional fetches. Default `staleTime: 5min`, `refetchOnWindowFocus: false`.
+- **Mutations** update Zustand optimistically, then call the mutation, then invalidate relevant query keys on success.
+- **Shared types:** `types/supabase.ts` is a manual copy of the web app's `src/integrations/supabase/types.ts`. **Re-copy after any schema migration** — no codegen wired up.
+- **Stripe publishable key** is read from `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` via `app.config.ts → extra.stripePublishableKey`. **Never hard-code keys in source.**
+- **Edge functions** live in the parent web project (`../supabase/functions/`). Mobile sends `Authorization: Bearer <session>` and falls back to the anon key only when no session exists.
 
-```
-app/
-├── _layout.tsx                    # Root: GestureHandler → SafeArea → Query → Stripe providers + AuthGate
-├── (auth)/
-│   ├── welcome.tsx                # Hero + Get started / Sign in CTAs
-│   ├── sign-up.tsx                # Name + email + password registration
-│   └── sign-in.tsx                # Email/password login + forgot-password inline
-├── (onboarding)/                  # 5-step flow; not accessible after onboarding_completed=true
-│   ├── topics.tsx                 # Step 1 — category multi-select
-│   ├── tone.tsx                   # Step 2 — AI tone selection
-│   ├── schedule.tsx               # Step 3 — daily/weekly toggles + delivery time + channels
-│   ├── notifications.tsx          # Step 4 — AI-guided chat or manual notification setup
-│   └── preview.tsx                # Step 5 — first digest generation + onboarding completion
-├── (tabs)/
-│   ├── _layout.tsx                # 5-tab bar: Digest ✦ · Chat 💬 · Archive 📚 · Saved 🔖 · Settings ⚙️
-│   ├── index.tsx                  # Feed: greeting, DigestAIChat toggle, digest summary, story list
-│   ├── chat.tsx                   # Full AI chat screen (streaming via edge function)
-│   ├── archive.tsx                # Past daily + weekly digests sorted by date
-│   ├── library.tsx                # Bookmarked stories
-│   └── settings.tsx               # Profile, subscription, preferences, delivery channels, sign-out
-└── story/[id].tsx                 # Story detail: summary, bullet points, why-it-matters, blocks,
-                                   # emoji reactions (🔥💡😮🕰️), citations
-```
+## Critical invariants (shared with web)
+- Stories require `moderation_status = 'approved' AND published_at IS NOT NULL` to be user-visible.
+- `content_hash` on `source_items` is the dedup mechanism.
+- `idempotency_key` on `generation_jobs` prevents duplicate digest runs per day/category.
+- `user_roles` is the only role source — never store roles on `profiles`.
+- Never bypass RLS. If a query seems to require service role, it's a schema/policy issue.
 
-### Auth Gate — `app/_layout.tsx`
+## Testing contract
+- Unit: jest + jest-expo. Coverage today is feature-local (`features/notifications/__tests__/`); broaden per @docs/RFCs/RFC-009-Unit-Test-Suite.md.
+- TDD rule: every bug fix lands a failing regression test first.
+- After any change set: run `npm run typecheck && npm run lint && npm run test:ci`.
 
-Four providers wrap the app. `<AuthGate>` watches `useSegments()` and redirects on every segment change:
+## Workflow
+- Branches: `feat/*`, `fix/*`, `chore/*`, `rfc-NNN-*`.
+- Commits: conventional (`feat:`, `fix:`, `chore:`, `docs:`, `refactor:`, `test:`).
+- PR checklist lives in `.github/pull_request_template.md`.
 
-- Not authenticated → `/(auth)/welcome`
-- Authenticated, onboarding incomplete → `/(onboarding)/topics`
-- Authenticated and onboarded, stuck in auth/onboarding → `/(tabs)/`
+## Quality rules (apply to every response)
+- Cite `path:line` for every claim about the codebase.
+- Before referencing a symbol, type, file, or env var: grep / read to confirm it exists. **No invented APIs.**
+- Mark unverified claims `[UNVERIFIED]` and resolve before proceeding.
+- Address root causes — never suppress errors with try/catch swallows or `// @ts-ignore` without a linked issue.
+- For UI changes, the verification skill (`/verify` or load `.claude/skills/`) requires running the app, not just typechecking.
 
-Adding a new top-level route group requires updating AuthGate's segment checks.
+## Context management
+- When compacting, preserve: modified files list, test commands, open RFC checklist state, current plan.
+- Use `@docs/...` references for domain knowledge — do not inline long docs into responses.
+- `/clear` between unrelated tasks.
 
-### Supabase Session Persistence
-
-`lib/supabase.ts` defines a `SecureStoreAdapter` chunking values larger than `CHUNK_SIZE` (1900 chars) across multiple `expo-secure-store` keys. Supabase JWT refresh tokens exceed Android's ~2 KB SecureStore limit without this. The chunk convention is: `{key}_chunks` (count) + `{key}_chunk_0..N`. All three methods (`getItem`/`setItem`/`removeItem`) must stay in sync.
-
-### State Management
-
-- **Zustand (`lib/store.ts`):** Auth flags, user prefs, premium status, bookmarks, reactions. Not persisted — cold start re-syncs from Supabase via `useAuth()`. `userId` field added vs web (needed for mutations).
-- **TanStack Query 5:** All server reads. Default `staleTime: 5min`, `refetchOnWindowFocus: false`. Mutations invalidate `['bookmarks']`, etc.
-
-### AI Chat Streaming — `lib/stream-chat.ts`
-
-Uses `fetch` + `resp.body.getReader()` to consume SSE events from Supabase edge functions. Falls back to `resp.text()` full-parse if `resp.body` is unavailable (older Android). Reads the active session token from `supabase.auth.getSession()` and falls back to the anon key. Both the Feed's `DigestAIChat` component and the Chat tab use this.
-
-### Digest Config Types — `lib/digest-config-types.ts`
-
-Mirrors the web app's type definitions verbatim. `parseDigestConfigFromMessage()` extracts a `DigestConfig` from AI responses wrapped in ` ```digest_config ``` ` fences. `validateDigestConfig()` returns an array of error strings.
-
-### User Preferences Persistence — `lib/userPreferences.ts`
-
-`persistUserPreferences()` normalises topics/tone/channels before writing to `user_preferences`. `normalizeTopics()` maps aliases (`tech` → `technology`, etc.) and filters against the 9 valid slugs. `normalizeChannels()` maps `app` → `in_app`.
-
-### Stripe Checkout
-
-`hooks/useSubscription.ts` calls `create-checkout` with `{ mode: "payment_sheet" }`. The edge function (in `../supabase/functions/create-checkout/`) now branches on this mode:
-
-- **`payment_sheet`** — creates a subscription with `payment_behavior: 'default_incomplete'`, returns `clientSecret` (PaymentIntent), `ephemeralKey`, `customerId`, and `subscriptionId`.
-- **Default (web)** — returns the embedded Checkout Session `clientSecret` unchanged.
-
-**Still required:** Replace `STRIPE_PUBLISHABLE_KEY` placeholder in `app/_layout.tsx` before testing.
-
-### Design Tokens
-
-`tailwind.config.js` maps the web app's HSL tokens to hex equivalents: `primary` (#0f3438), `accent` (#c47c3a), `background`/`card`/`muted` (cream scale). Don't hardcode colors in components — use Tailwind classes. The PaymentSheet appearance and tab-bar colors reference the same hex values directly because they live outside NativeWind.
-
-## Shared with the Web App
-
-- **Same Supabase project** (`artjvjteengcypxngkgw`). Stories require `moderation_status='approved' AND published_at IS NOT NULL`.
-- **Same edge functions:** `chat`, `notification-ai`, `generate-digest`, `check-subscription`, `create-checkout`, `customer-portal`, `delete-account`.
-- **DB types:** `types/supabase.ts` is a copy of `../src/integrations/supabase/types.ts`. Re-copy after any schema migration — there is no codegen wired up.
-
-## Feature → File Map
-
-| Feature | Files |
-|---------|-------|
-| Onboarding 5-step flow | `app/(onboarding)/topics.tsx`, `tone.tsx`, `schedule.tsx`, `notifications.tsx`, `preview.tsx` |
-| AI chat (feed inline) | `components/DigestAIChat.tsx`, `lib/stream-chat.ts` |
-| AI chat (dedicated tab) | `app/(tabs)/chat.tsx`, `lib/stream-chat.ts` |
-| Digest archive | `app/(tabs)/archive.tsx`, `hooks/useDigests.ts` |
-| Story reactions | `app/story/[id].tsx`, `hooks/useStories.ts` (`useAddReaction`) |
-| Delivery channels | `app/(onboarding)/schedule.tsx`, `app/(tabs)/settings.tsx`, `lib/userPreferences.ts` |
-| Stripe PaymentSheet | `hooks/useSubscription.ts`, `../supabase/functions/create-checkout/index.ts` |
-| Digest summary on feed | `app/(tabs)/index.tsx`, `hooks/useDigests.ts` |
-
-## Development Patterns
-
-- **Server reads** → TanStack Query hooks in `hooks/`. Query key: `['entity', ...params]`. `enabled` guards conditional fetches.
-- **Mutations** update Zustand optimistically then call the mutation; mutation success invalidates relevant query keys.
-- **Tailwind classes** via NativeWind. Use `Pressable` + `active:opacity-*` for press feedback (not `TouchableOpacity`).
-- **Haptics** on user-initiated mutations: `Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)`.
-- **Path alias:** `@/*` → project root (tsconfig paths, no Babel plugin needed since Expo SDK 52+).
-
-## Known Issues / Remaining Placeholders
-
-1. **Stripe publishable key** in `app/_layout.tsx` is still a placeholder (`pk_test_51Qxxx…`).
-2. **`notification-ai` edge function** — called by `app/(onboarding)/notifications.tsx` AI chat mode. May not exist in the Supabase project; the UI degrades gracefully (no streaming response).
-3. **Image assets** — `app.json` references `./assets/icon.png` etc. but no `assets/` directory exists; Expo build will fail until added.
-4. **Push notification token registration** — `expo-notifications` plugin is configured but `useAuth` does not register a device token.
-5. **OAuth (Google / Apple)** — welcome screen has email-only auth; social buttons not implemented.
-6. **jest-expo** — `npm test` script exists but jest is not in `devDependencies`; tests will fail until `jest-expo` + config are added.
+## Skills, agents, commands
+Loaded on demand from `.claude/`. See `.claude/skills/README.md` and `.claude/agents/README.md`. Slash commands: `/plan <prd>`, `/review`, `/ship <title>`.

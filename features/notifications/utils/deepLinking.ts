@@ -6,21 +6,32 @@ export interface NavigationTarget {
   params?: Record<string, string>;
 }
 
+// Deep links (`lumi://…`) and push payloads are attacker-influenceable: any app
+// can fire a custom-scheme URL and push `data` originates off-device. Restrict
+// id-like params to a safe token charset before they ever reach `router.push`,
+// blocking path-traversal / injection-style values (`../`, spaces, encoded
+// payloads). Real IDs in this system are UUIDs, which satisfy this pattern.
+const SAFE_ID = /^[A-Za-z0-9_-]{1,64}$/;
+
+export function isSafeId(value: unknown): value is string {
+  return typeof value === "string" && SAFE_ID.test(value);
+}
+
 export function resolveNotificationTarget(
   notification: AppNotification,
 ): NavigationTarget | null {
   const { type, data } = notification;
 
-  if (data?.digestId) {
-    return { pathname: "/(tabs)/", params: { digestId: data.digestId as string } };
+  if (isSafeId(data?.digestId)) {
+    return { pathname: "/(tabs)/", params: { digestId: data.digestId } };
   }
 
-  if (data?.storyId) {
-    return { pathname: "/story/[id]", params: { id: data.storyId as string } };
+  if (isSafeId(data?.storyId)) {
+    return { pathname: "/story/[id]", params: { id: data.storyId } };
   }
 
-  if (data?.topicId) {
-    return { pathname: "/(tabs)/", params: { topicId: data.topicId as string } };
+  if (isSafeId(data?.topicId)) {
+    return { pathname: "/(tabs)/", params: { topicId: data.topicId } };
   }
 
   switch (type) {
@@ -70,7 +81,10 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
   if (!url.startsWith("lumi://")) return null;
 
   const path = url.replace("lumi://", "");
-  const [segment, id] = path.split("/");
+  const [segment, rawId] = path.split("/");
+  // Only forward the id if it passes the safe-token check; otherwise drop it
+  // (or refuse to route, for story which needs a valid id).
+  const id = isSafeId(rawId) ? rawId : undefined;
 
   switch (segment) {
     case "digest":

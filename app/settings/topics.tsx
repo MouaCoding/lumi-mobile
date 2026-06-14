@@ -56,7 +56,7 @@ export default function TopicsPreferencesScreen() {
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background" edges={["top", "bottom"]}>
       <View className="flex-row items-center px-5 py-3 border-b border-border dark:border-dark-border">
         <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1 mr-3">
-          <ArrowLeft size={16} color="#c47c3a" />
+          <ArrowLeft size={16} color="#d18147" />
           <Text className="text-accent text-base">Back</Text>
         </Pressable>
         <Text className="text-lg font-semibold text-primary dark:text-dark-foreground">Topics</Text>

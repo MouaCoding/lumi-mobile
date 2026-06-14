@@ -13,10 +13,10 @@ interface ActionableTakeawayProps {
 
 function iconForLabel(label: string) {
   switch (label.toLowerCase()) {
-    case "watch": return { Icon: Eye, color: "#0f3438", bg: "bg-primary/5 dark:bg-primary/10", text: "text-primary dark:text-teal-lighter" };
+    case "watch": return { Icon: Eye, color: "#174145", bg: "bg-primary/5 dark:bg-primary/10", text: "text-primary dark:text-teal-lighter" };
     case "risk": return { Icon: AlertTriangle, color: "#b45309", bg: "bg-yellow-50 dark:bg-yellow-950/30", text: "text-yellow-800 dark:text-yellow-300" };
     case "opportunity": return { Icon: Zap, color: "#3a7a52", bg: "bg-green-50 dark:bg-green-950/30", text: "text-green-800 dark:text-green-300" };
-    default: return { Icon: Eye, color: "#c47c3a", bg: "bg-accent/5 dark:bg-accent/10", text: "text-accent" };
+    default: return { Icon: Eye, color: "#d18147", bg: "bg-accent/5 dark:bg-accent/10", text: "text-accent" };
   }
 }
 

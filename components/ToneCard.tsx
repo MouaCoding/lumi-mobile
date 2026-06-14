@@ -62,7 +62,7 @@ export function ToneCard({ selected, onChange, isPremium = false }: ToneCardProp
                   )}
                   {active && (
                     <View className="w-5 h-5 rounded-full bg-primary items-center justify-center">
-                      <Check size={10} color="#f9f5f0" />
+                      <Check size={10} color="#faf7f5" />
                     </View>
                   )}
                 </View>

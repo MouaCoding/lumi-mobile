@@ -21,7 +21,7 @@ export function useThemeColors() {
     switchTrackFalse: isDarkMode ? COLORS.darkBorder : COLORS.border,
     switchThumb: isDarkMode ? COLORS.darkForeground : COLORS.cream,
     // Skeleton shimmer
-    skeletonBg: isDarkMode ? COLORS.darkMuted : "#ede8e1",
+    skeletonBg: isDarkMode ? COLORS.darkMuted : COLORS.muted,
     // Progress bar fill
     progressFill: isDarkMode ? COLORS.tealLighter : COLORS.primary,
     // Text input placeholder

@@ -16,7 +16,9 @@ import { QuietHoursPicker } from "../components/QuietHoursPicker";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { NotificationPermissionModal } from "../components/NotificationPermissionModal";
-import type { NotificationPreferences } from "../types";
+import { sendTestNotification } from "../services/notificationService";
+import { isRunningInExpoGo, presentLocalNotification } from "../services/pushService";
+import type { DeliveryChannel, NotificationPreferences } from "../types";
 
 export function NotificationSettings() {
   const router = useRouter();
@@ -154,6 +156,8 @@ export function NotificationSettings() {
             engagement alerts respect your quiet hours and weekend settings.
           </Text>
         </View>
+
+        {__DEV__ && <TestPanel />}
       </ScrollView>
 
       <NotificationPermissionModal
@@ -211,4 +215,131 @@ function SettingRow({ label, description, value, onValueChange }: SettingRowProp
 
 function Divider() {
   return <View className="h-px bg-border dark:bg-dark-border mx-4" />;
+}
+
+// Dev-only test panel for exercising each notification channel end-to-end.
+// Visible only in __DEV__ builds. Calls the notifications-insert API so the
+// Realtime subscription, in-app banner, local OS notification, and any
+// backend email/push fan-out all run the way they would in production.
+function TestPanel() {
+  const [busy, setBusy] = useState<DeliveryChannel | "local" | null>(null);
+  const [lastError, setLastError] = useState<string | null>(null);
+
+  async function trigger(channels: DeliveryChannel[], label: DeliveryChannel) {
+    setBusy(label);
+    setLastError(null);
+    try {
+      await sendTestNotification({ channels });
+    } catch (err) {
+      setLastError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  async function triggerLocalOnly() {
+    setBusy("local");
+    setLastError(null);
+    try {
+      await presentLocalNotification({
+        id: `local-${Date.now()}`,
+        user_id: "",
+        type: "daily_digest_ready",
+        title: "Test push (local)",
+        body: "This is what a push notification looks like in Expo Go.",
+        data: { test: true },
+        priority: "normal",
+        delivery_channels: ["push"],
+        read: false,
+        read_at: null,
+        created_at: new Date().toISOString(),
+      });
+    } catch (err) {
+      setLastError((err as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  }
+
+  return (
+    <View className="mt-8">
+      <Text className="text-xs font-semibold text-muted-foreground dark:text-dark-muted-foreground uppercase tracking-wider px-4 mb-2">
+        Dev · Send Test Notification
+      </Text>
+      <View className="bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl mx-4 overflow-hidden">
+        <TestRow
+          label="In-app banner"
+          description="Insert a row with the in_app channel; Realtime fires the banner."
+          loading={busy === "in_app"}
+          onPress={() => trigger(["in_app"], "in_app")}
+        />
+        <Divider />
+        <TestRow
+          label={isRunningInExpoGo ? "Push (Realtime → local tray)" : "Push (remote)"}
+          description={
+            isRunningInExpoGo
+              ? "Inserts a push row; Realtime mirrors it to the system tray."
+              : "Inserts a push row; backend sends via Expo Push."
+          }
+          loading={busy === "push"}
+          onPress={() => trigger(["in_app", "push"], "push")}
+        />
+        <Divider />
+        <TestRow
+          label="Email"
+          description="Inserts an email row; backend fan-out sends it."
+          loading={busy === "email"}
+          onPress={() => trigger(["in_app", "email"], "email")}
+        />
+        <Divider />
+        <TestRow
+          label="Local notification only"
+          description="Fires a local OS notification directly (skips DB / Realtime)."
+          loading={busy === "local"}
+          onPress={triggerLocalOnly}
+        />
+      </View>
+      {lastError && (
+        <View className="mx-4 mt-2 p-3 bg-red-50 dark:bg-red-950 rounded-xl">
+          <Text className="text-xs text-red-700 dark:text-red-300">{lastError}</Text>
+        </View>
+      )}
+      <View className="mx-4 mt-2">
+        <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground leading-relaxed">
+          {isRunningInExpoGo
+            ? "Running in Expo Go. Remote push tokens are not available; push notifications surface as local OS notifications instead. Email and in-app delivery work normally."
+            : "Running in a dev/native build. All three channels go through their production transports."}
+        </Text>
+      </View>
+    </View>
+  );
+}
+
+interface TestRowProps {
+  label: string;
+  description: string;
+  loading: boolean;
+  onPress: () => void;
+}
+
+function TestRow({ label, description, loading, onPress }: TestRowProps) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={loading}
+      className="flex-row items-center px-4 py-3.5 gap-3 active:opacity-70"
+    >
+      <View className="flex-1">
+        <Text className="text-sm font-medium text-primary dark:text-dark-foreground">{label}</Text>
+        <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground mt-0.5">
+          {description}
+        </Text>
+      </View>
+      {loading ? (
+        <ActivityIndicator size="small" color={COLORS.primary} />
+      ) : (
+        <Text className="text-xs font-semibold text-accent">Send</Text>
+      )}
+    </Pressable>
+  );
 }

@@ -68,7 +68,7 @@ export function TopicSelector({
               >
                 {cat.name}
               </Text>
-              {active && <Check size={11} color="#f9f5f0" />}
+              {active && <Check size={11} color="#faf7f5" />}
               {atLimit && <Lock size={12} color={iconMuted} />}
             </Pressable>
           );

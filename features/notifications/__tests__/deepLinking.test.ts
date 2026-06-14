@@ -1,6 +1,7 @@
 import {
   parseDeepLinkUrl,
   resolveNotificationTarget,
+  isSafeId,
 } from "../utils/deepLinking";
 import type { AppNotification } from "../types";
 
@@ -55,6 +56,33 @@ describe("parseDeepLinkUrl", () => {
     const result = parseDeepLinkUrl("lumi://unknown/path");
     expect(result?.pathname).toBe("/(tabs)/");
   });
+
+  it("drops an unsafe digest id but still routes to the tab", () => {
+    const result = parseDeepLinkUrl("lumi://digest/..%2f..%2fetc");
+    expect(result?.pathname).toBe("/(tabs)/");
+    expect(result?.params?.digestId).toBeUndefined();
+  });
+
+  it("refuses to route to a story with an unsafe id", () => {
+    expect(parseDeepLinkUrl("lumi://story/../../secret")).toBeNull();
+    expect(parseDeepLinkUrl("lumi://story/has spaces")).toBeNull();
+  });
+});
+
+describe("isSafeId", () => {
+  it("accepts UUIDs and simple tokens", () => {
+    expect(isSafeId("550e8400-e29b-41d4-a716-446655440000")).toBe(true);
+    expect(isSafeId("abc123")).toBe(true);
+  });
+
+  it("rejects traversal, injection, and oversized values", () => {
+    expect(isSafeId("../../etc/passwd")).toBe(false);
+    expect(isSafeId("a b")).toBe(false);
+    expect(isSafeId("'; DROP TABLE--")).toBe(false);
+    expect(isSafeId("x".repeat(65))).toBe(false);
+    expect(isSafeId(undefined)).toBe(false);
+    expect(isSafeId(123)).toBe(false);
+  });
 });
 
 describe("resolveNotificationTarget", () => {
@@ -81,5 +109,15 @@ describe("resolveNotificationTarget", () => {
     const n = makeNotification({ type: "onboarding_reminder" });
     const target = resolveNotificationTarget(n);
     expect(target?.pathname).toBe("/(onboarding)/topics");
+  });
+
+  it("ignores an unsafe storyId in push data and falls back to type routing", () => {
+    const n = makeNotification({
+      type: "daily_digest_ready",
+      data: { storyId: "../../admin" },
+    });
+    const target = resolveNotificationTarget(n);
+    // Must NOT route to /story/[id] with the poisoned id.
+    expect(target?.pathname).toBe("/(tabs)/");
   });
 });

@@ -2,12 +2,13 @@ import { View, Text, FlatList, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { Archive, Sun, ChevronRight, BookOpen } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
-import { useDigests } from "@/hooks/useDigests";
+import { useDigestsInfinite } from "@/hooks/useDigests";
 import { CATEGORIES } from "@/constants/categories";
 import { SHADOWS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
 function DigestRow({ item }: { item: any }) {
   const router = useRouter();
@@ -29,7 +30,7 @@ function DigestRow({ item }: { item: any }) {
       <View className="w-12 h-12 rounded-xl bg-muted dark:bg-dark-muted items-center justify-center flex-shrink-0">
         {isWeekly
           ? <BookOpen size={24} color={iconMuted} />
-          : <Sun size={24} color="#c47c3a" />
+          : <Sun size={24} color="#d18147" />
         }
       </View>
 
@@ -68,14 +69,15 @@ export default function ArchiveScreen() {
   const { preferences } = useAppStore();
   const topics = preferences.topics.length ? preferences.topics : ["ai"];
 
-  const { data: daily, isLoading: dailyLoading } = useDigests(topics, "daily");
-  const { data: weekly, isLoading: weeklyLoading } = useDigests(topics, "weekly");
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useDigestsInfinite(topics);
 
-  const allDigests = [...(daily ?? []), ...(weekly ?? [])].sort(
-    (a, b) => new Date((b as any).digest_date).getTime() - new Date((a as any).digest_date).getTime()
-  );
-
-  const isLoading = dailyLoading || weeklyLoading;
+  const allDigests = data?.pages.flatMap((page) => page.items) ?? [];
 
   return (
     <View className="flex-1 bg-background dark:bg-dark-background">
@@ -97,6 +99,21 @@ export default function ArchiveScreen() {
           renderItem={({ item }) => <DigestRow item={item} />}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6 pt-2"
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={
+            isFetchingNextPage
+              ? <PageLoadingSpinner />
+              : !hasNextPage && allDigests.length > 0
+              ? (
+                <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs text-center py-4">
+                  You&apos;ve seen all your digests
+                </Text>
+              )
+              : null
+          }
           ListEmptyComponent={
             <EmptyState
               icon={Archive}

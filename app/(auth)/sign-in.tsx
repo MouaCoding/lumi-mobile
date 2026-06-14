@@ -14,7 +14,6 @@ import { supabase } from "@/lib/supabase";
 import { Input } from "@/components/ui/Input";
 import { Button } from "@/components/ui/Button";
 import { useThemeColors } from "@/hooks/useThemeColors";
-
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -29,12 +28,34 @@ export default function SignInScreen() {
       return;
     }
     setLoading(true);
-    const { error } = await supabase.auth.signInWithPassword({
-      email: email.trim(),
-      password,
-    });
-    setLoading(false);
-    if (error) Alert.alert("Sign in failed", error.message);
+    try {
+      const { error } = await supabase.auth.signInWithPassword({
+        email: email.trim(),
+        password,
+      });
+      if (error) {
+        setLoading(false);
+        // "Network request failed" means the phone can't reach Supabase.
+        // Surface a more actionable hint instead of the generic fetch error.
+        const isNetworkError = /network request failed|failed to fetch/i.test(
+          error.message,
+        );
+        Alert.alert(
+          "Sign in failed",
+          isNetworkError
+            ? "Could not reach the server. Check that your phone has internet, is not on a restricted WiFi, and is not using a VPN."
+            : error.message,
+        );
+        console.error("[sign-in] supabase error:", error);
+      }
+      // On success keep loading=true; AuthGate will navigate away once
+      // useAuth finishes syncing the session into the store.
+    } catch (e) {
+      setLoading(false);
+      const msg = e instanceof Error ? e.message : String(e);
+      Alert.alert("Sign in failed", msg);
+      console.error("[sign-in] threw:", e);
+    }
   };
 
   const handleForgotPassword = async () => {
@@ -102,6 +123,7 @@ export default function SignInScreen() {
               label="Sign in"
               onPress={handleSignIn}
               loading={loading}
+              style={{ marginTop: 8 }}
             />
           </View>
 

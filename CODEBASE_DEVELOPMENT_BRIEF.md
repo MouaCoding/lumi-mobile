@@ -14,8 +14,8 @@ Lumi is an AI-powered personalized news digest app. Users select topics during o
 ### How It Is Structured
 - **Frontend:** React 18 SPA with Zustand state, React Query for data fetching, Framer Motion for animations, Tailwind CSS with a warm copper/teal design system
 - **Backend:** Supabase (Postgres + Auth + RLS + Edge Functions). No custom server.
-- **Edge Functions (Deno):** `ingest` (RSS), `generate-digest` (AI via Lovable Gateway), `chat-digest-config` (conversational digest setup), `create-checkout` / `check-subscription` / `customer-portal` (Stripe billing), `chat`, `summarize`, `notification-ai`, `delete-account`
-- **AI:** Lovable AI Gateway → Google Gemini 3 Flash Preview
+- **Edge Functions (Deno):** `ingest` (RSS), `generate-digest` (AI via OpenAI API), `chat-digest-config` (conversational digest setup), `create-checkout` / `check-subscription` / `customer-portal` (Stripe billing), `chat`, `summarize`, `notification-ai`, `delete-account`
+- **AI:** OpenAI API (migration plan in `docs/RFCs/RFC-011-OpenAI-Migration.md`)
 
 ### Top 5 Strengths
 1. **Clean data model** — well-normalized schema with proper enum types, RLS on all tables, content pipeline from RSS → source_items → stories → digests
@@ -49,7 +49,7 @@ Clean patterns and good separation of concerns, but brittle due to lack of tests
 | Router | React Router 6 |
 | Auth/DB/Functions | Supabase (hosted @ artjvjteengcypxngkgw) |
 | Payments | Stripe (product: `prod_UHThJAJLrSCjt8`, price: $9.99/mo) |
-| AI | Lovable AI Gateway → Gemini 3 Flash Preview |
+| AI | OpenAI API (chat completions) |
 | Edge Runtime | Deno (Supabase Edge Functions) |
 | Testing | Vitest + Testing Library (configured, unused) |
 | E2E | Playwright (configured, unused) |
@@ -63,7 +63,7 @@ bun run test     # vitest
 
 ### Environment
 - `.env` auto-populated: `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID`
-- Edge function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `LOVABLE_API_KEY`, `STRIPE_SECRET_KEY`, `OPENAI_API_KEY`
+- Edge function secrets: `SUPABASE_SERVICE_ROLE_KEY`, `OPENAI_API_KEY`, `STRIPE_SECRET_KEY`
 
 ---
 
@@ -439,7 +439,7 @@ serve(async (req) => {
 
 1. **`src/lib/mock-data.ts`** — Is this still used anywhere? Likely dead code from pre-Supabase era. Needs verification.
 2. **Email verification** — Is Supabase configured with auto-confirm? Unverified users may not see stories due to RLS requiring `authenticated` role.
-3. **`OPENAI_API_KEY` secret** — Set in Supabase but not referenced in any edge function. May be leftover or planned for future use.
+3. **`OPENAI_API_KEY` secret** — Now the primary AI provider key; migration tracked in `lumi-mobile/docs/RFCs/RFC-011-OpenAI-Migration.md`.
 4. **Stripe webhook endpoint** — The PRD mentions webhook handling for subscription events, but no webhook edge function exists yet. The system relies on polling via `check-subscription`.
 5. **`digest_configs.raw_chat_messages`** — Column exists in schema but is never populated by the current `chat-digest-config` flow.
 6. **Business category** — Listed in enums but has no RSS source configured. No content will be generated for it.

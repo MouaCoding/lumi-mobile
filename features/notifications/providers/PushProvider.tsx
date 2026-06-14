@@ -9,10 +9,13 @@ import {
 } from "../services/pushService";
 import { useNotificationStore } from "../stores/notificationStore";
 import { useNotificationNavigation } from "../hooks/useNotificationNavigation";
-import { trackNotificationOpened } from "../utils/analytics";
+import { trackNotificationOpened, trackNotificationReceived } from "../utils/analytics";
 import { parseDeepLinkUrl } from "../utils/deepLinking";
 import { useAppStore } from "@/lib/store";
 import type { AppNotification } from "../types";
+import { queryClient } from "@/lib/query-client";
+import { UNREAD_COUNT_QUERY_KEY } from "../hooks/useUnreadNotifications";
+import { NOTIFICATIONS_QUERY_KEY } from "../hooks/useNotifications";
 
 interface PushContextValue {
   expoPushToken: string | null;
@@ -62,8 +65,40 @@ export function PushProvider({ children }: PropsWithChildren) {
       handleNotificationResponse,
     );
 
+    // Handle notifications received while the app is foregrounded.
+    // configureNotificationHandler already tells the OS to show the banner;
+    // this listener updates in-app state (badge, notification list) and
+    // tracks analytics for push receipts that arrive while the app is open.
+    foregroundListenerRef.current = Notifications.addNotificationReceivedListener(
+      (notification) => {
+        const data = notification.request.content.data as Record<string, unknown>;
+
+        const synthetic: AppNotification = {
+          id: (data.notificationId as string) ?? "",
+          user_id: "",
+          type: (data.type as AppNotification["type"]) ?? "daily_digest_ready",
+          title: notification.request.content.title ?? "",
+          body: notification.request.content.body ?? "",
+          data,
+          priority: "normal",
+          delivery_channels: ["push"],
+          read: false,
+          read_at: null,
+          created_at: new Date().toISOString(),
+        };
+
+        trackNotificationReceived(synthetic);
+
+        // Invalidate badge + list so the Realtime-inserted DB row is reflected
+        // even if the Realtime subscription had a momentary hiccup.
+        queryClient.invalidateQueries({ queryKey: [UNREAD_COUNT_QUERY_KEY] });
+        queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_QUERY_KEY] });
+      },
+    );
+
     return () => {
       responseListenerRef.current?.remove();
+      foregroundListenerRef.current?.remove();
     };
   }, []);
 

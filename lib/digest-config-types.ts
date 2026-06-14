@@ -16,6 +16,11 @@ export interface DigestSummaryStyle {
   neutralityPreferred: boolean;
 }
 
+// Digest presentation style. Orthogonal to `depth` (which controls length):
+// 'standard' = the full briefing; 'bites' = a compact, conversational ~3-min
+// daily digest (RFC-013). v1 applies 'bites' to daily digests only.
+export type DigestStyle = 'standard' | 'bites';
+
 export interface DigestConfig {
   topics: string[];
   tone: string;
@@ -24,6 +29,7 @@ export interface DigestConfig {
   notifications: DigestNotifications;
   format: 'quick_scan' | 'standard' | 'deep_dive';
   depth: 'quick_scan' | 'standard' | 'deep_dive';
+  style: DigestStyle;
   summaryStyle: DigestSummaryStyle;
 }
 
@@ -40,6 +46,7 @@ export const DEFAULT_DIGEST_CONFIG: DigestConfig = {
   notifications: { email: false, sms: false, push: true },
   format: 'standard',
   depth: 'standard',
+  style: 'standard',
   summaryStyle: { includeWhyItMatters: true, neutralityPreferred: false },
 };
 
@@ -47,6 +54,7 @@ export const VALID_TOPICS = ['ai', 'technology', 'finance', 'startups', 'politic
 export const VALID_TONES = ['neutral', 'casual', 'professional', 'witty', 'empathetic'];
 export const VALID_FREQUENCIES = ['daily', 'every_other_day', 'weekly', 'custom'];
 export const VALID_FORMATS = ['quick_scan', 'standard', 'deep_dive'];
+export const VALID_STYLES = ['standard', 'bites'] as const;
 export const DAYS_OF_WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
 export function parseDigestConfigFromMessage(content: string): DigestConfig | null {
@@ -73,6 +81,7 @@ export function parseDigestConfigFromMessage(content: string): DigestConfig | nu
       },
       format: VALID_FORMATS.includes(parsed.format) ? parsed.format : 'standard',
       depth: VALID_FORMATS.includes(parsed.depth) ? parsed.depth : 'standard',
+      style: (VALID_STYLES as readonly string[]).includes(parsed.style) ? parsed.style : 'standard',
       summaryStyle: {
         includeWhyItMatters: parsed.summaryStyle?.includeWhyItMatters !== false,
         neutralityPreferred: !!parsed.summaryStyle?.neutralityPreferred,
@@ -86,6 +95,12 @@ export function parseDigestConfigFromMessage(content: string): DigestConfig | nu
 export function validateDigestConfig(config: DigestConfig, recurringEnabled?: boolean): string[] {
   const errors: string[] = [];
   if (!config.topics.length) errors.push('At least one topic is required.');
+  const invalidTopics = config.topics.filter((t) => !VALID_TOPICS.includes(t));
+  if (invalidTopics.length) errors.push(`Unknown topic(s): ${invalidTopics.join(', ')}.`);
+  if (!VALID_TONES.includes(config.tone)) errors.push(`Unknown tone "${config.tone}".`);
+  if (!VALID_FORMATS.includes(config.format)) errors.push(`Unknown format "${config.format}".`);
+  if (!VALID_FORMATS.includes(config.depth)) errors.push(`Unknown depth "${config.depth}".`);
+  if (!(VALID_STYLES as readonly string[]).includes(config.style)) errors.push(`Unknown style "${config.style}".`);
   if (config.frequency === 'weekly' && !config.schedule.days.length) errors.push('Weekly frequency requires at least one day.');
   if (config.frequency === 'custom' && !config.schedule.days.length) errors.push('Custom schedule requires specific days.');
   if (recurringEnabled && !config.notifications.email && !config.notifications.push && !config.notifications.sms) {

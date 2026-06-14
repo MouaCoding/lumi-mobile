@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { DigestStyle } from "@/lib/digest-config-types";
 
 export interface UserPreferences {
   topics: string[];
@@ -6,12 +7,21 @@ export interface UserPreferences {
   dailyDigest: boolean;
   weeklyDeepDive: boolean;
   deliveryTime: string;
+  weeklyDeepDiveDay: string;
   channels: string[];
+  // Presentation style for the daily digest (RFC-013). 'standard' = full
+  // briefing; 'bites' = compact ~3-min daily digest.
+  digestStyle: DigestStyle;
 }
 
 interface AppState {
   isAuthenticated: boolean;
   isAuthInitialized: boolean;
+  // True once the profile + onboarding status has been loaded from DB for the
+  // current session. AuthGate blocks redirects until this is true so it never
+  // routes based on the default hasCompletedOnboarding=false before the real
+  // value arrives from the database.
+  isProfileSynced: boolean;
   hasCompletedOnboarding: boolean;
   userName: string;
   userEmail: string;
@@ -25,9 +35,16 @@ interface AppState {
   interestScores: Record<string, number>;
   // Fatigue: 0 = fresh, 1 = saturated with negative/conflict content
   fatigueLevel: number;
+  // Subscription cache: Unix ms of last successful check-subscription call; null = never checked
+  subscriptionLastCheckedAt: number | null;
+  // AI credit balance (synced from user_credits on login and after mutations)
+  creditsUsed: number;
+  creditsLimit: number;
+  creditsResetAt: string | null;
 
   setAuthenticated: (v: boolean) => void;
   setAuthInitialized: (v: boolean) => void;
+  setProfileSynced: (v: boolean) => void;
   setOnboardingComplete: (v: boolean) => void;
   setUserName: (name: string) => void;
   setUserEmail: (email: string) => void;
@@ -42,6 +59,8 @@ interface AppState {
   setFatigueLevel: (v: number) => void;
   incrementFatigue: () => void;
   resetFatigue: () => void;
+  setSubscriptionLastCheckedAt: (ts: number) => void;
+  setCredits: (used: number, limit: number, resetAt: string | null) => void;
   signOut: () => void;
 }
 
@@ -51,12 +70,15 @@ const defaultPreferences: UserPreferences = {
   dailyDigest: true,
   weeklyDeepDive: false,
   deliveryTime: "08:00",
+  weeklyDeepDiveDay: "sunday",
   channels: ["push"],
+  digestStyle: "standard",
 };
 
 export const useAppStore = create<AppState>((set) => ({
   isAuthenticated: false,
   isAuthInitialized: false,
+  isProfileSynced: false,
   hasCompletedOnboarding: false,
   userName: "",
   userEmail: "",
@@ -68,9 +90,14 @@ export const useAppStore = create<AppState>((set) => ({
   reactions: {},
   interestScores: {},
   fatigueLevel: 0,
+  subscriptionLastCheckedAt: null,
+  creditsUsed: 0,
+  creditsLimit: 10,
+  creditsResetAt: null,
 
   setAuthenticated: (v) => set({ isAuthenticated: v }),
   setAuthInitialized: (v) => set({ isAuthInitialized: v }),
+  setProfileSynced: (v) => set({ isProfileSynced: v }),
   setOnboardingComplete: (v) => set({ hasCompletedOnboarding: v }),
   setUserName: (name) => set({ userName: name }),
   setUserEmail: (email) => set({ userEmail: email }),
@@ -95,9 +122,12 @@ export const useAppStore = create<AppState>((set) => ({
   incrementFatigue: () =>
     set((state) => ({ fatigueLevel: Math.min(1, state.fatigueLevel + 0.1) })),
   resetFatigue: () => set({ fatigueLevel: 0 }),
+  setSubscriptionLastCheckedAt: (ts) => set({ subscriptionLastCheckedAt: ts }),
+  setCredits: (used, limit, resetAt) => set({ creditsUsed: used, creditsLimit: limit, creditsResetAt: resetAt }),
   signOut: () =>
     set({
       isAuthenticated: false,
+      isProfileSynced: false,
       hasCompletedOnboarding: false,
       userName: "",
       userEmail: "",
@@ -108,5 +138,8 @@ export const useAppStore = create<AppState>((set) => ({
       reactions: {},
       interestScores: {},
       fatigueLevel: 0,
+      creditsUsed: 0,
+      creditsLimit: 10,
+      creditsResetAt: null,
     }),
 }));

@@ -43,7 +43,11 @@ export default function PreviewScreen() {
       const firstTopic = topics[0] || "ai";
 
       await supabase.functions.invoke("generate-digest", {
-        body: { category_slug: firstTopic, digest_type: "daily" },
+        body: {
+          category_slug: firstTopic,
+          digest_type: "daily",
+          user_tone: normalizeTone(preferences.tone),
+        },
       });
 
       const { data: digests } = await supabase
@@ -167,7 +171,7 @@ export default function PreviewScreen() {
             {digestSummary && (
               <View className="bg-accent/5 border border-accent/20 rounded-2xl p-4 mb-5">
                 <View className="flex-row items-center gap-2 mb-2">
-                  <Sparkles size={14} color="#c47c3a" />
+                  <Sparkles size={14} color="#d18147" />
                   <Text className="text-accent text-xs font-semibold uppercase tracking-wider">
                     {"Today's Summary"}
                   </Text>

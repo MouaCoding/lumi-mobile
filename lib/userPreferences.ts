@@ -79,13 +79,17 @@ export async function persistUserPreferences(userId: string, preferences: UserPr
     daily_digest: preferences.dailyDigest,
     weekly_deep_dive: preferences.weeklyDeepDive,
     delivery_time: preferences.deliveryTime || '08:00',
+    weekly_delivery_day: preferences.weeklyDeepDiveDay || 'sunday',
     delivery_channels: normalizeChannels(preferences.channels) as any,
     timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+    digest_style: preferences.digestStyle ?? 'standard',
   };
 
   const { error } = await supabase
     .from('user_preferences')
-    .upsert(payload, { onConflict: 'user_id' });
+    // payload cast: digest_style column (RFC-013) isn't in the read-only
+    // generated types yet; the column exists via migration.
+    .upsert(payload as never, { onConflict: 'user_id' });
 
   if (error) throw error;
   return payload;

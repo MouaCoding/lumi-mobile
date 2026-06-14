@@ -1,19 +1,37 @@
 import { View, Text, FlatList } from "react-native";
 import { Bookmark } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
-import { useBookmarks } from "@/hooks/useStories";
+import { useBookmarksInfinite } from "@/hooks/useStories";
 import { StoryCard } from "@/components/StoryCard";
 import { SkeletonCard } from "@/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
 export default function LibraryScreen() {
   const userId = useAppStore((s) => s.userId);
-  const { data: bookmarks, isLoading } = useBookmarks(userId);
+
+  const {
+    data,
+    isLoading,
+    fetchNextPage,
+    hasNextPage,
+    isFetchingNextPage,
+  } = useBookmarksInfinite(userId);
+
+  const bookmarks = data?.pages.flatMap((page) => page.items) ?? [];
+  const totalLoaded = bookmarks.length;
 
   return (
     <View className="flex-1 bg-background dark:bg-dark-background">
       <View className="px-5 pt-6 pb-4">
-        <Text className="text-3xl font-display text-primary dark:text-dark-foreground">Saved</Text>
+        <View className="flex-row items-baseline gap-2">
+          <Text className="text-3xl font-display text-primary dark:text-dark-foreground">Saved</Text>
+          {totalLoaded > 0 && (
+            <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">
+              ({totalLoaded}{hasNextPage ? "+" : ""})
+            </Text>
+          )}
+        </View>
         <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-1">
           {"Stories you've bookmarked"}
         </Text>
@@ -27,11 +45,20 @@ export default function LibraryScreen() {
         </View>
       ) : (
         <FlatList
-          data={bookmarks ?? []}
+          data={bookmarks}
           keyExtractor={(item: any) => item?.id ?? Math.random().toString()}
           renderItem={({ item }) => <StoryCard story={item} variant="compact" />}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6"
+          onEndReached={() => {
+            if (hasNextPage && !isFetchingNextPage) fetchNextPage();
+          }}
+          onEndReachedThreshold={0.3}
+          ListFooterComponent={
+            isFetchingNextPage
+              ? <PageLoadingSpinner />
+              : null
+          }
           ListEmptyComponent={
             <EmptyState
               icon={Bookmark}

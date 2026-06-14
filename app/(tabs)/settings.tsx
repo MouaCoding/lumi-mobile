@@ -7,17 +7,48 @@ import {
   Alert,
   Linking,
   Switch,
+  Platform,
 } from "react-native";
+import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { Bell, Mail, Smartphone, ChevronRight, Check } from "lucide-react-native";
+import { Bell, Mail, Smartphone, ChevronRight, Check, Clock } from "lucide-react-native";
+import { COLORS } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { useSubscription } from "@/hooks/useSubscription";
+import { useCredits } from "@/hooks/useCredits";
 import { CATEGORIES } from "@/constants/categories";
 import { TONES } from "@/constants/tones";
 import { persistUserPreferences } from "@/lib/userPreferences";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { Paywall } from "@/components/ui/Paywall";
+
+const FREE_TOPIC_CAP = 3;
+const PREMIUM_TOPIC_CAP = 9;
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+
+const PRESET_TIMES = ["06:00", "07:00", "08:00", "09:00", "12:00", "18:00", "20:00"];
+
+const DAYS = [
+  { id: "monday",    label: "Mon" },
+  { id: "tuesday",   label: "Tue" },
+  { id: "wednesday", label: "Wed" },
+  { id: "thursday",  label: "Thu" },
+  { id: "friday",    label: "Fri" },
+  { id: "saturday",  label: "Sat" },
+  { id: "sunday",    label: "Sun" },
+];
+
+function timeStringToDate(time: string): Date {
+  const [h, m] = time.split(":").map(Number);
+  const d = new Date();
+  d.setHours(h, m, 0, 0);
+  return d;
+}
+
+function dateToTimeString(date: Date): string {
+  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
+}
 
 const CHANNELS: { id: string; icon: IconComponent; label: string; description: string }[] = [
   { id: "push",  icon: Bell,       label: "Push notifications", description: "Alerts on your device" },
@@ -81,10 +112,65 @@ export default function SettingsScreen() {
   const router = useRouter();
   const { userName, userEmail, isPremium, preferences, userId, setPreferences, signOut } = useAppStore();
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
-  const { subscribe, openCustomerPortal, loading: subLoading } = useSubscription();
+  const { subscribe, restore, openCustomerPortal, loading: subLoading } = useSubscription();
+  const { data: credits } = useCredits();
   const [savingChannels, setSavingChannels] = useState(false);
 
   const activeChannels = preferences.channels.length ? preferences.channels : ["push"];
+
+  const topicCap = isPremium ? PREMIUM_TOPIC_CAP : FREE_TOPIC_CAP;
+  const [paywallReason, setPaywallReason] = useState<"topic-limit" | "premium-tone" | null>(null);
+
+  const initialTime = preferences.deliveryTime || "08:00";
+  const [deliveryTime, setDeliveryTime] = useState(initialTime);
+  const [pickerDate, setPickerDate] = useState<Date>(timeStringToDate(initialTime));
+  const [pendingTime, setPendingTime] = useState(initialTime);
+  const [showCustom, setShowCustom] = useState(!PRESET_TIMES.includes(initialTime));
+  const [showAndroidPicker, setShowAndroidPicker] = useState(false);
+
+  const applyTime = (time: string) => {
+    setDeliveryTime(time);
+    setPreferences({ deliveryTime: time });
+    if (userId) persistUserPreferences(userId, { ...preferences, deliveryTime: time }).catch(() => {});
+  };
+
+  const selectPresetTime = (t: string) => {
+    setPickerDate(timeStringToDate(t));
+    setPendingTime(t);
+    setShowCustom(false);
+    setShowAndroidPicker(false);
+    applyTime(t);
+  };
+
+  const selectCustom = () => {
+    setPendingTime(deliveryTime);
+    setShowCustom(true);
+    if (Platform.OS === "android") setShowAndroidPicker(true);
+  };
+
+  const handlePickerChange = (_: DateTimePickerEvent, date?: Date) => {
+    if (Platform.OS === "android") {
+      setShowAndroidPicker(false);
+      if (date) {
+        const t = dateToTimeString(date);
+        setPickerDate(date);
+        setPendingTime(t);
+        applyTime(t);
+        setShowCustom(false);
+      }
+    } else {
+      // iOS: buffer only — committed by the Save button
+      if (date) {
+        setPickerDate(date);
+        setPendingTime(dateToTimeString(date));
+      }
+    }
+  };
+
+  const saveCustomTime = () => {
+    applyTime(pendingTime);
+    setShowCustom(false);
+  };
 
   const toggleChannel = async (id: string) => {
     const next = activeChannels.includes(id)
@@ -153,6 +239,11 @@ export default function SettingsScreen() {
     else Alert.alert("Error", "Could not open billing portal.");
   };
 
+  const handleRestore = async () => {
+    // restore() surfaces its own success/failure alerts.
+    await restore();
+  };
+
   return (
     <ScrollView
       className="flex-1 bg-background dark:bg-dark-background"
@@ -166,7 +257,7 @@ export default function SettingsScreen() {
           </Text>
         </View>
         <Text className="text-xl font-display text-primary dark:text-dark-foreground">
-          {userName || "Lumi Reader"}
+          {userName || (userEmail ? userEmail.split("@")[0] : "")}
         </Text>
         <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
           {userEmail}
@@ -203,6 +294,47 @@ export default function SettingsScreen() {
             </View>
           </Pressable>
         )}
+
+        {/* Restore Purchases — App Store requires this to be discoverable */}
+        <View className="border-t border-border dark:border-dark-border">
+          <SettingsRow
+            label="Restore Purchases"
+            value={subLoading ? "…" : undefined}
+            onPress={handleRestore}
+          />
+        </View>
+
+        {/* AI credit meter */}
+        {credits && (
+          <View className="border-t border-border dark:border-dark-border px-5 py-4">
+            <View className="flex-row items-center justify-between mb-2">
+              <Text className="text-sm font-medium text-foreground dark:text-dark-foreground">
+                AI Credits
+              </Text>
+              <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground tabular-nums">
+                {credits.creditsUsed} / {credits.creditsLimit}
+              </Text>
+            </View>
+            <View className="h-2 bg-muted dark:bg-dark-muted rounded-full overflow-hidden">
+              <View
+                className="h-2 rounded-full"
+                style={{
+                  width: `${Math.min(100, Math.round((credits.creditsUsed / credits.creditsLimit) * 100))}%`,
+                  backgroundColor: credits.creditsRemaining === 0
+                    ? "#ef4444"
+                    : credits.creditsUsed / credits.creditsLimit > 0.75
+                    ? "#f59e0b"
+                    : "#174145",
+                }}
+              />
+            </View>
+            <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground mt-1.5">
+              {credits.creditsRemaining > 0
+                ? `${credits.creditsRemaining} remaining · resets monthly`
+                : "No credits left · upgrade for 200/month"}
+            </Text>
+          </View>
+        )}
       </View>
 
       {/* Topics */}
@@ -215,10 +347,18 @@ export default function SettingsScreen() {
               <Pressable
                 key={cat.slug}
                 onPress={() => {
-                  const next = active
-                    ? preferences.topics.filter((t) => t !== cat.slug)
-                    : [...preferences.topics, cat.slug];
-                  if (next.length === 0) return;
+                  if (active) {
+                    const next = preferences.topics.filter((t) => t !== cat.slug);
+                    if (next.length === 0) return;
+                    setPreferences({ topics: next });
+                    if (userId) persistUserPreferences(userId, { ...preferences, topics: next }).catch(() => {});
+                    return;
+                  }
+                  if (preferences.topics.length >= topicCap) {
+                    if (!isPremium) setPaywallReason("topic-limit");
+                    return;
+                  }
+                  const next = [...preferences.topics, cat.slug];
                   setPreferences({ topics: next });
                   if (userId) persistUserPreferences(userId, { ...preferences, topics: next }).catch(() => {});
                 }}
@@ -236,6 +376,11 @@ export default function SettingsScreen() {
             );
           })}
         </View>
+        {!isPremium && (
+          <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-3">
+            Free plan · {FREE_TOPIC_CAP} topics. Upgrade to follow up to {PREMIUM_TOPIC_CAP}.
+          </Text>
+        )}
       </View>
 
       {/* Tone */}
@@ -249,7 +394,7 @@ export default function SettingsScreen() {
                 key={tone.key}
                 onPress={() => {
                   if (tone.isPremium && !isPremium) {
-                    Alert.alert("Premium", "Upgrade to access this tone.");
+                    setPaywallReason("premium-tone");
                     return;
                   }
                   setPreferences({ tone: tone.key });
@@ -291,39 +436,169 @@ export default function SettingsScreen() {
       {/* Delivery schedule */}
       <SectionHeader title="Schedule" />
       <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border">
-        <View className="flex-row items-center justify-between px-5 py-4 border-b border-border dark:border-dark-border">
-          <View>
-            <Text className="text-foreground dark:text-dark-foreground font-medium">Daily digest</Text>
-            <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">
-              Top stories each morning at {preferences.deliveryTime}
-            </Text>
+        {/* Daily digest toggle */}
+        <View className="px-5 py-4 border-b border-border dark:border-dark-border">
+          <View className="flex-row items-center justify-between">
+            <View>
+              <Text className="text-foreground dark:text-dark-foreground font-medium">Daily digest</Text>
+              <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">
+                Top stories each morning at {deliveryTime}
+              </Text>
+            </View>
+            <Switch
+              value={preferences.dailyDigest}
+              onValueChange={(v) => {
+                setPreferences({ dailyDigest: v });
+                if (userId) persistUserPreferences(userId, { ...preferences, dailyDigest: v }).catch(() => {});
+              }}
+              trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
+              thumbColor={switchThumb}
+            />
           </View>
-          <Switch
-            value={preferences.dailyDigest}
-            onValueChange={(v) => {
-              setPreferences({ dailyDigest: v });
-              if (userId) persistUserPreferences(userId, { ...preferences, dailyDigest: v }).catch(() => {});
-            }}
-            trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
-            thumbColor={switchThumb}
-          />
+
+          {/* Delivery time picker (shown when daily digest is enabled) */}
+          {preferences.dailyDigest && (
+            <View className="mt-4">
+              <Text className="text-xs font-semibold uppercase tracking-widest text-muted-foreground dark:text-dark-muted-foreground mb-2">
+                Delivery time
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {PRESET_TIMES.map((t) => (
+                  <Pressable
+                    key={t}
+                    onPress={() => selectPresetTime(t)}
+                    className={`px-3 py-1.5 rounded-xl border active:opacity-80 ${
+                      !showCustom && deliveryTime === t
+                        ? "bg-primary border-primary"
+                        : "bg-background dark:bg-dark-background border-border dark:border-dark-border"
+                    }`}
+                  >
+                    <Text
+                      className={`font-medium text-sm tabular-nums ${
+                        !showCustom && deliveryTime === t
+                          ? "text-primary-foreground"
+                          : "text-foreground dark:text-dark-foreground"
+                      }`}
+                    >
+                      {t}
+                    </Text>
+                  </Pressable>
+                ))}
+                <Pressable
+                  onPress={selectCustom}
+                  className={`px-3 py-1.5 rounded-xl border active:opacity-80 flex-row items-center gap-1.5 ${
+                    showCustom
+                      ? "bg-primary border-primary"
+                      : "bg-background dark:bg-dark-background border-border dark:border-dark-border"
+                  }`}
+                >
+                  <Clock size={13} color={showCustom ? COLORS.primaryForeground : iconPrimary} />
+                  <Text
+                    className={`font-medium text-sm tabular-nums ${
+                      showCustom ? "text-primary-foreground" : "text-foreground dark:text-dark-foreground"
+                    }`}
+                  >
+                    {showCustom ? deliveryTime : "Custom"}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {showCustom && Platform.OS === "ios" && (
+                <View className="mt-3 rounded-2xl overflow-hidden bg-background dark:bg-dark-background border border-border dark:border-dark-border">
+                  <DateTimePicker
+                    value={pickerDate}
+                    mode="time"
+                    display="spinner"
+                    onChange={handlePickerChange}
+                    minuteInterval={5}
+                  />
+                  <View className="px-4 pb-4 pt-1 flex-row gap-2">
+                    <Pressable
+                      onPress={() => setShowCustom(false)}
+                      className="flex-1 py-2.5 rounded-xl border border-border dark:border-dark-border items-center active:opacity-70"
+                    >
+                      <Text className="text-sm font-medium text-muted-foreground dark:text-dark-muted-foreground">
+                        Cancel
+                      </Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={saveCustomTime}
+                      className="flex-1 py-2.5 rounded-xl bg-primary items-center active:opacity-80"
+                    >
+                      <Text className="text-sm font-semibold text-primary-foreground">
+                        Save {pendingTime}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </View>
+              )}
+              {showAndroidPicker && Platform.OS === "android" && (
+                <DateTimePicker
+                  value={pickerDate}
+                  mode="time"
+                  display="default"
+                  onChange={handlePickerChange}
+                  minuteInterval={5}
+                />
+              )}
+            </View>
+          )}
         </View>
-        <View className="flex-row items-center justify-between px-5 py-4">
-          <View>
-            <Text className="text-foreground dark:text-dark-foreground font-medium">Weekly deep dive</Text>
-            <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">
-              In-depth analysis every Sunday
-            </Text>
+
+        {/* Weekly deep dive toggle + day selector */}
+        <View className="px-5 py-4">
+          <View className="flex-row items-center justify-between">
+            <View>
+              <Text className="text-foreground dark:text-dark-foreground font-medium">Weekly deep dive</Text>
+              <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">
+                In-depth analysis every {DAYS.find((d) => d.id === preferences.weeklyDeepDiveDay)?.label ?? "Sun"}
+              </Text>
+            </View>
+            <Switch
+              value={preferences.weeklyDeepDive}
+              onValueChange={(v) => {
+                setPreferences({ weeklyDeepDive: v });
+                if (userId) persistUserPreferences(userId, { ...preferences, weeklyDeepDive: v }).catch(() => {});
+              }}
+              trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
+              thumbColor={switchThumb}
+            />
           </View>
-          <Switch
-            value={preferences.weeklyDeepDive}
-            onValueChange={(v) => {
-              setPreferences({ weeklyDeepDive: v });
-              if (userId) persistUserPreferences(userId, { ...preferences, weeklyDeepDive: v }).catch(() => {});
-            }}
-            trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
-            thumbColor={switchThumb}
-          />
+
+          {preferences.weeklyDeepDive && (
+            <View className="mt-4">
+              <Text className="text-xs font-semibold uppercase tracking-widest text-muted-foreground dark:text-dark-muted-foreground mb-2">
+                Delivery day
+              </Text>
+              <View className="flex-row flex-wrap gap-2">
+                {DAYS.map((day) => {
+                  const active = (preferences.weeklyDeepDiveDay || "sunday") === day.id;
+                  return (
+                    <Pressable
+                      key={day.id}
+                      onPress={() => {
+                        setPreferences({ weeklyDeepDiveDay: day.id });
+                        if (userId) persistUserPreferences(userId, { ...preferences, weeklyDeepDiveDay: day.id }).catch(() => {});
+                      }}
+                      className={`px-3 py-1.5 rounded-xl border active:opacity-80 ${
+                        active
+                          ? "bg-primary border-primary"
+                          : "bg-background dark:bg-dark-background border-border dark:border-dark-border"
+                      }`}
+                    >
+                      <Text
+                        className={`font-medium text-sm ${
+                          active ? "text-primary-foreground" : "text-foreground dark:text-dark-foreground"
+                        }`}
+                      >
+                        {day.label}
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </View>
+          )}
         </View>
       </View>
 
@@ -357,11 +632,22 @@ export default function SettingsScreen() {
                   active ? "bg-primary border-primary" : "border-border dark:border-dark-border"
                 }`}
               >
-                {active && <Check size={10} color="#f9f5f0" />}
+                {active && <Check size={10} color="#faf7f5" />}
               </View>
             </Pressable>
           );
         })}
+      </View>
+
+      {/* Notification settings deep-dive */}
+      <SectionHeader title="Notifications" />
+      <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border">
+        <SettingsRow
+          icon={Bell}
+          label="Notification settings"
+          value="Configure"
+          onPress={() => router.push("/settings/notifications")}
+        />
       </View>
 
       {/* Account */}
@@ -379,6 +665,12 @@ export default function SettingsScreen() {
       </View>
 
       <View className="h-10" />
+
+      <Paywall
+        visible={paywallReason !== null}
+        reason={paywallReason ?? "general"}
+        onDismiss={() => setPaywallReason(null)}
+      />
     </ScrollView>
   );
 }

@@ -1,0 +1,70 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(*)",
+      "Read(*)",
+      "Edit(*)",
+      "Write(*)",
+      "Glob(*)",
+      "Grep(*)",
+      "WebFetch(*)",
+
+      "Bash(npm *)",
+      "Bash(npx *)",
+      "Bash(node *)",
+      "Bash(pnpm *)",
+      "Bash(yarn *)",
+
+      "Bash(git status)",
+      "Bash(git diff)",
+      "Bash(git log *)",
+      "Bash(git branch *)",
+      "Bash(git checkout *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+
+      "Bash(supabase *)",
+      "Bash(npx supabase *)",
+
+      "Bash(prisma *)",
+      "Bash(npx prisma *)",
+
+      "Bash(docker *)",
+      "Bash(docker-compose *)",
+
+      "Bash(curl *)",
+      "Bash(wget *)",
+
+      "Bash(jest *)",
+      "Bash(vitest *)",
+      "Bash(playwright *)",
+      "Bash(cypress *)",
+
+      "Bash(tsc *)",
+      "Bash(eslint *)",
+
+      "Bash(expo *)",
+      "Bash(npx expo *)",
+
+      "Bash(next *)",
+      "Bash(vite *)",
+
+      "Bash(vercel *)",
+      "Bash(netlify *)",
+
+      "Bash(psql *)",
+      "Bash(pg_dump *)",
+
+      "Bash(java *)",
+      "Bash(gradle *)",
+      "Bash(./gradlew *)"
+    ],
+
+    "deny": [
+      "Bash(rm -rf /)",
+      "Bash(sudo rm -rf /)",
+      "Bash(format *)",
+      "Bash(diskpart *)"
+    ]
+  }
+}

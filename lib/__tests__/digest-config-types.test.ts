@@ -97,6 +97,21 @@ describe("parseDigestConfigFromMessage", () => {
     expect(result!.format).toBe("standard");
   });
 
+  it("defaults style to standard when style is absent (RFC-013)", () => {
+    const result = parseDigestConfigFromMessage(fence({}));
+    expect(result!.style).toBe("standard");
+  });
+
+  it("accepts the bites style", () => {
+    const result = parseDigestConfigFromMessage(fence({ style: "bites" }));
+    expect(result!.style).toBe("bites");
+  });
+
+  it("falls back to standard for an unknown style", () => {
+    const result = parseDigestConfigFromMessage(fence({ style: "espresso" }));
+    expect(result!.style).toBe("standard");
+  });
+
   it("defaults includeWhyItMatters to true when summaryStyle is absent", () => {
     const result = parseDigestConfigFromMessage(fence({}));
     expect(result!.summaryStyle.includeWhyItMatters).toBe(true);
@@ -131,6 +146,15 @@ describe("validateDigestConfig", () => {
 
   it("returns no errors for a minimal valid config", () => {
     expect(validateDigestConfig(makeConfig())).toEqual([]);
+  });
+
+  it("returns no errors for the bites style (RFC-013)", () => {
+    expect(validateDigestConfig(makeConfig({ style: "bites" }))).toEqual([]);
+  });
+
+  it("returns an error for an unknown style", () => {
+    const errors = validateDigestConfig(makeConfig({ style: "espresso" as never }));
+    expect(errors.some((e) => /style/i.test(e))).toBe(true);
   });
 
   it("returns an error when topics is empty (PRD §10.2 at least one topic required)", () => {

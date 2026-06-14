@@ -1,52 +1,53 @@
 import { Platform, ViewStyle } from "react-native";
 
 export const COLORS = {
-  // Surfaces
-  background: "#f9f5f0",
-  foreground: "#26211d",
-  card: "#f7f3ee",
-  cardForeground: "#26211d",
-  muted: "#ede8e1",
-  mutedForeground: "#7a726c",
-  border: "#e0d8d0",
-  input: "#e8e2d9",
+  // Surfaces — exact hex conversions of the web's HSL design tokens in
+  // lumi-news-digest/src/index.css. Keep in sync with tailwind.config.js.
+  background: "#faf7f5",        // hsl(30 33% 97%)
+  foreground: "#2a2522",        // hsl(20 10% 15%)
+  card: "#f8f5f2",              // hsl(30 30% 96%)
+  cardForeground: "#2a2522",
+  muted: "#f1edea",             // hsl(30 20% 93%)
+  mutedForeground: "#8a7c75",   // hsl(20 8% 50%)
+  border: "#e6e0da",            // hsl(30 20% 88%)
+  input: "#eae5e0",             // hsl(30 20% 90%)
 
   // Brand
-  primary: "#0f3438",
-  primaryLight: "#1a4f55",
-  primaryForeground: "#f9f5f0",
-  accent: "#c47c3a",
-  accentLight: "#d49558",
-  accentDark: "#9e5f28",
-  accentForeground: "#f9f5f0",
+  primary: "#174145",           // hsl(185 50% 18%)
+  primaryLight: "#2e666b",      // hsl(185 40% 30%)
+  primaryForeground: "#faf7f5",
+  accent: "#d18147",            // hsl(25 60% 55%)
+  accentLight: "#dba270",       // hsl(28 60% 65%)
+  accentDark: "#995833",        // hsl(22 50% 40%)
+  accentForeground: "#faf7f5",
 
   // Aliases
-  teal: "#0f3438",
-  tealLight: "#1a4f55",
-  tealLighter: "#2d6b73",
-  copper: "#c47c3a",
-  copperLight: "#d49558",
-  copperDark: "#9e5f28",
-  cream: "#f9f5f0",
-  creamDark: "#ede8e1",
+  teal: "#174145",
+  tealLight: "#2e666b",
+  tealLighter: "#47979e",       // hsl(185 38% 45%) — dark-mode progress fill
+  copper: "#c87941",            // hsl(25 55% 52%)
+  copperLight: "#dba270",
+  copperDark: "#995833",
+  cream: "#faf7f5",
+  creamDark: "#f0ebe6",         // hsl(30 25% 92%)
 
   // State
   success: "#3a7a52",
   successLight: "#4a9a65",
-  successForeground: "#f9f5f0",
+  successForeground: "#faf7f5",
   warning: "#d97706",
-  warningForeground: "#f9f5f0",
-  destructive: "#dc2626",
-  destructiveForeground: "#f9f5f0",
+  warningForeground: "#faf7f5",
+  destructive: "#ef4444",       // hsl(0 84% 60%) — match web red-500
+  destructiveForeground: "#faf7f5",
 
   // Domain
   premium: "#c9900c",
   premiumLight: "#d4a827",
-  premiumForeground: "#f9f5f0",
+  premiumForeground: "#faf7f5",
   companion: "#2a5d65",
-  companionForeground: "#f9f5f0",
+  companionForeground: "#faf7f5",
   citation: "#4a6785",
-  citationForeground: "#f9f5f0",
+  citationForeground: "#faf7f5",
 
   // Dark mode surfaces
   darkBackground: "#151b22",

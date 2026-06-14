@@ -1,7 +1,19 @@
 import * as Notifications from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import { registerDeviceToken } from "./notificationService";
+import type { AppNotification } from "../types";
+
+// Expo Go (executionEnvironment === "storeClient") cannot receive remote push
+// notifications on Android since SDK 53 and is degraded on iOS. Detect it so
+// callers can fall back to local notifications for end-to-end testing.
+export const isRunningInExpoGo =
+  Constants.executionEnvironment === "storeClient";
+
+const PUSH_REGISTRATION_MAX_RETRIES = 3;
+const PUSH_REGISTRATION_INITIAL_DELAY_MS = 1_000;
+const PUSH_TOKEN_TIMEOUT_MS = 8_000;
 
 export type PushPermissionStatus = "granted" | "denied" | "undetermined";
 
@@ -56,21 +68,69 @@ export async function registerForPushNotifications(): Promise<string | null> {
     status === "granted" ? "granted" : await requestPushPermission();
   if (granted !== "granted") return null;
 
-  const token = await getExpoPushToken();
-  if (!token) return null;
+  return registerForPushNotificationsWithRetry();
+}
+
+async function registerForPushNotificationsWithRetry(): Promise<string | null> {
+  const projectId =
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    Constants.easConfig?.projectId;
+
+  if (!projectId) {
+    console.warn("Push tokens unavailable: add extra.eas.projectId to app.json");
+    return null;
+  }
 
   const osName = Device.osName?.toLowerCase();
   const platform: "ios" | "android" | "web" =
     osName === "ios" || osName === "android" ? osName : "web";
 
-  await registerDeviceToken({
-    expoPushToken: token,
-    platform,
-    deviceName: Device.deviceName ?? undefined,
-    appVersion: Constants.expoConfig?.version ?? undefined,
-  });
+  for (let attempt = 0; attempt < PUSH_REGISTRATION_MAX_RETRIES; attempt++) {
+    try {
+      // Android requires a notification channel before token registration
+      if (Platform.OS === "android") {
+        await Notifications.setNotificationChannelAsync("default", {
+          name: "Default",
+          importance: Notifications.AndroidImportance.MAX,
+        });
+      }
 
-  return token;
+      const tokenResult = await Promise.race([
+        Notifications.getExpoPushTokenAsync({ projectId }),
+        new Promise<never>((_, reject) =>
+          setTimeout(
+            () => reject(new Error("Token registration timeout")),
+            PUSH_TOKEN_TIMEOUT_MS,
+          ),
+        ),
+      ]);
+
+      const token = tokenResult.data;
+
+      await registerDeviceToken({
+        expoPushToken: token,
+        platform,
+        deviceName: Device.deviceName ?? undefined,
+        appVersion: Constants.expoConfig?.version ?? undefined,
+      });
+
+      return token;
+    } catch (err) {
+      const isLastAttempt = attempt === PUSH_REGISTRATION_MAX_RETRIES - 1;
+      if (isLastAttempt) {
+        console.warn(
+          `[pushService] Push token registration failed after ${PUSH_REGISTRATION_MAX_RETRIES} attempts:`,
+          (err as Error).message,
+        );
+        return null;
+      }
+      // Exponential backoff: 1 s â†’ 2 s â†’ 4 s
+      await new Promise((resolve) =>
+        setTimeout(resolve, PUSH_REGISTRATION_INITIAL_DELAY_MS * Math.pow(2, attempt)),
+      );
+    }
+  }
+  return null;
 }
 
 export function configureNotificationHandler(): void {
@@ -91,7 +151,7 @@ export async function setupAndroidChannels(): Promise<void> {
     name: "General",
     importance: Notifications.AndroidImportance.DEFAULT,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#0f3438",
+    lightColor: "#174145",
   });
 
   await Notifications.setNotificationChannelAsync("digests", {
@@ -99,7 +159,7 @@ export async function setupAndroidChannels(): Promise<void> {
     description: "Daily and weekly digest notifications",
     importance: Notifications.AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#0f3438",
+    lightColor: "#174145",
     sound: "default",
   });
 
@@ -107,7 +167,7 @@ export async function setupAndroidChannels(): Promise<void> {
     name: "Breaking News",
     description: "Breaking news and trending stories",
     importance: Notifications.AndroidImportance.HIGH,
-    lightColor: "#c47c3a",
+    lightColor: "#d18147",
     sound: "default",
   });
 
@@ -115,8 +175,33 @@ export async function setupAndroidChannels(): Promise<void> {
     name: "Billing",
     description: "Subscription and payment notifications",
     importance: Notifications.AndroidImportance.HIGH,
-    lightColor: "#0f3438",
+    lightColor: "#174145",
   });
+}
+
+// Fires a local OS notification immediately. Works in Expo Go and dev builds.
+// We use this to mirror Realtime-delivered notification rows to the system tray
+// when running in Expo Go (where remote push tokens cannot be obtained).
+export async function presentLocalNotification(
+  notification: AppNotification,
+): Promise<void> {
+  try {
+    await Notifications.scheduleNotificationAsync({
+      content: {
+        title: notification.title,
+        body: notification.body,
+        data: {
+          ...notification.data,
+          notificationId: notification.id,
+          type: notification.type,
+        },
+        sound: notification.priority === "low" ? undefined : "default",
+      },
+      trigger: null, // fire immediately
+    });
+  } catch (err) {
+    console.warn("[pushService] presentLocalNotification failed:", (err as Error).message);
+  }
 }
 
 export async function setBadgeCount(count: number): Promise<void> {
