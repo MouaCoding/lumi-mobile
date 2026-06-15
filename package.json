@@ -10,6 +10,7 @@
     "test": "jest",
     "test:watch": "jest --watchAll",
     "test:ci": "jest --ci --runInBand",
+    "probe:auth": "node scripts/probe-auth.mjs",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
     "postinstall": "node scripts/patch-css-interop.js && node scripts/patch-supabase-otel.js"

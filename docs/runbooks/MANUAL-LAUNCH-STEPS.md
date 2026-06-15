@@ -11,25 +11,32 @@
 
 ---
 
-## ⚠️ CRITICAL — verified live: production edge functions do NOT enforce auth
+## ⚠️ CRITICAL — edge-function auth: mostly closed, `summarize` still open
 
-**Found 2026-06-13 by probing the live backend.** The `chat` function returns **HTTP 200 + a real LLM stream** when called with **no token, an invalid token, AND the anon key as bearer** — verified directly against `https://artjvjteengcypxngkgw.supabase.co/functions/v1/chat`. `generate-digest` is likewise reachable unauthenticated (its idempotency guard fired on an anon call). The hardened source **on disk** (`_shared/auth.ts` `validateAuth` + `_shared/credits.ts`) is correct and *would* return 401 — but **it is not what is deployed**. Production is running pre-hardening function code.
+**Timeline of what was probed against the live backend (`https://artjvjteengcypxngkgw.supabase.co`):**
 
-**Impact:** anyone who extracts the anon key from the app bundle (trivial) can call `chat`/`generate-digest` in a loop → **unbounded LLM spend (denial-of-wallet)** and free premium generation. This is red-team attack scenario #2/#3, live right now.
+- **2026-06-13:** `chat` returned **HTTP 200 + a real LLM stream** for no-token / invalid-token / anon-as-bearer; `generate-digest` was reachable unauthenticated too. The hardened on-disk code was correct but **not deployed** — production ran pre-hardening code. **Live denial-of-wallet.**
+- **2026-06-15 (re-probe via `npm run probe:auth`):** `chat` → **401** ✅ and `generate-digest` → **401** ✅. They appear to have been **redeployed** with the hardened code in the interim — the main hole is closed. But `summarize` → **HTTP 200** ❌ — still reachable unauthenticated.
 
-**Fix (you must deploy — needs your Supabase creds):**
+**Remaining gap — `summarize`.** It calls the LLM gateway (`LOVABLE_API_KEY`) with no auth and no credit metering, and **had no caller anywhere in the app** — pure denial-of-wallet surface. It is now hardened **on disk** ([lumi-news-digest/supabase/functions/summarize/index.ts](../../../lumi-news-digest/supabase/functions/summarize/index.ts)) to match `chat` (`validateAuth` + `checkAndConsumeCredit` + shared CORS), but **the fix is not deployed yet.**
+
+**Fix (you must deploy — needs your Supabase creds; the deploy reads the on-disk file, so no commit is strictly required first):**
 ```powershell
 cd C:\Development\Lumi\lumi-news-digest
-# Auth-enforcing functions rely on the user JWT — keep gateway JWT verification ON (no flag):
+npx supabase functions deploy summarize
+# (re-deploy these too if you haven't already confirmed they're current)
 npx supabase functions deploy chat
 npx supabase functions deploy notification-ai
 npx supabase functions deploy generate-digest
 ```
-**Verify after deploy** — all three must return 401 now:
+**Verify — from the mobile repo, one command:**
 ```powershell
-curl -s -o NUL -w "%{http_code}`n" -X POST "https://artjvjteengcypxngkgw.supabase.co/functions/v1/chat" -H "Content-Type: application/json" -d "{\"messages\":[{\"role\":\"user\",\"content\":\"hi\"}]}"
+cd C:\Development\Lumi\lumi-mobile
+npm run probe:auth   # all targets must print PASS / HTTP 401
 ```
-**Done when:** unauthenticated `chat`/`generate-digest` calls return 401, and an authenticated call from the app still works. This is the #1 launch blocker — close it before any public exposure.
+**Done when:** `npm run probe:auth` reports all PASS (chat, summarize, generate-digest → 401) and an authenticated call from the app still works. Until `summarize` shows 401, the denial-of-wallet surface is not fully closed.
+
+> ✅ **Full edge-function auth audit (2026-06-15):** all 22 functions verify identity — the 4 LLM functions + `summarize` via `validateAuth`; the user functions (`check-subscription`, `create-checkout`, `customer-portal`, `delete-account`, `track-interaction`, `compute-interests`, `register-device-token`, `sync-badge-count`, `mark-notification-read`) via `getUser`; `ingest` is service-role-only; `stripe-webhook`/`revenuecat-webhook` use signature/secret; the `send-*`/`dispatch-deliveries` functions require service-role. No other code-level auth gaps found.
 
 ---
 
