@@ -102,7 +102,7 @@ function SettingsRow({
             {value}
           </Text>
         )}
-        {showChevron && onPress && <ChevronRight size={16} color="#9ca3af" />}
+        {showChevron && onPress && <ChevronRight size={16} color={COLORS.mutedForeground} />}
       </View>
     </Pressable>
   );
@@ -321,10 +321,10 @@ export default function SettingsScreen() {
                 style={{
                   width: `${Math.min(100, Math.round((credits.creditsUsed / credits.creditsLimit) * 100))}%`,
                   backgroundColor: credits.creditsRemaining === 0
-                    ? "#ef4444"
+                    ? COLORS.destructive
                     : credits.creditsUsed / credits.creditsLimit > 0.75
-                    ? "#f59e0b"
-                    : "#174145",
+                    ? COLORS.warning
+                    : COLORS.primary,
                 }}
               />
             </View>
@@ -632,7 +632,7 @@ export default function SettingsScreen() {
                   active ? "bg-primary border-primary" : "border-border dark:border-dark-border"
                 }`}
               >
-                {active && <Check size={10} color="#faf7f5" />}
+                {active && <Check size={10} color={COLORS.primaryForeground} />}
               </View>
             </Pressable>
           );

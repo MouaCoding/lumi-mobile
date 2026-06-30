@@ -1,6 +1,6 @@
 import "../global.css";
 import { useEffect, useState, type PropsWithChildren } from "react";
-import { LogBox } from "react-native";
+import { LogBox, Platform } from "react-native";
 import { Stack, useRouter, useSegments, useNavigationContainerRef } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { StripeProvider } from "@stripe/stripe-react-native";
@@ -63,8 +63,10 @@ function MaybeStripeProvider({ children }: PropsWithChildren) {
   }
 
   // executionEnvironment === "storeClient" means running inside Expo Go.
-  // Stripe's native module is not bundled in Expo Go, so skip the provider there.
-  if (Constants.executionEnvironment === "storeClient") {
+  // Stripe's native module is not bundled in Expo Go, and on web it is stubbed
+  // (metro.config.js) because the SDK imports native-only modules — so skip the
+  // provider in both cases.
+  if (Constants.executionEnvironment === "storeClient" || Platform.OS === "web") {
     return <>{children}</>;
   }
 
@@ -148,6 +150,13 @@ function RootLayoutInner() {
         <Stack.Screen name="(tabs)" />
         <Stack.Screen
           name="story/[id]"
+          options={{
+            presentation: "card",
+            animation: "slide_from_right",
+          }}
+        />
+        <Stack.Screen
+          name="digest/[id]"
           options={{
             presentation: "card",
             animation: "slide_from_right",

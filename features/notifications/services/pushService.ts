@@ -45,7 +45,9 @@ export async function getExpoPushToken(): Promise<string | null> {
     Constants.easConfig?.projectId;
 
   if (!projectId) {
-    console.warn("Push tokens unavailable: add extra.eas.projectId to app.json");
+    // Moot in Expo Go (push tokens can't be obtained there regardless); only
+    // warn in real builds where a missing projectId is an actual misconfig.
+    if (!isRunningInExpoGo) console.warn("Push tokens unavailable: add extra.eas.projectId to app.json");
     return null;
   }
 
@@ -77,7 +79,9 @@ async function registerForPushNotificationsWithRetry(): Promise<string | null> {
     Constants.easConfig?.projectId;
 
   if (!projectId) {
-    console.warn("Push tokens unavailable: add extra.eas.projectId to app.json");
+    // Moot in Expo Go (push tokens can't be obtained there regardless); only
+    // warn in real builds where a missing projectId is an actual misconfig.
+    if (!isRunningInExpoGo) console.warn("Push tokens unavailable: add extra.eas.projectId to app.json");
     return null;
   }
 

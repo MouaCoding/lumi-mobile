@@ -4,6 +4,7 @@ import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
+import { COLORS } from "@/constants/theme";
 import { Button } from "@/components/ui/Button";
 import { ToneCard } from "@/components/ToneCard";
 import { persistUserPreferences } from "@/lib/userPreferences";
@@ -36,7 +37,7 @@ export default function TonePreferencesScreen() {
       {/* Header */}
       <View className="flex-row items-center px-5 py-3 border-b border-border dark:border-dark-border">
         <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1 mr-3">
-          <ArrowLeft size={16} color="#d18147" />
+          <ArrowLeft size={16} color={COLORS.accent} />
           <Text className="text-accent text-base">Back</Text>
         </Pressable>
         <Text className="text-lg font-semibold text-primary dark:text-dark-foreground">Tone</Text>

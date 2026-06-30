@@ -23,6 +23,7 @@ import { useAppStore } from "@/lib/store";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useTrackInteraction } from "@/hooks/useTrackInteraction";
 import { CATEGORIES } from "@/constants/categories";
+import { COLORS } from "@/constants/theme";
 import { SourceBadge } from "@/components/ui/SourceBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LumiAnimation } from "@/components/LumiAnimation";
@@ -53,7 +54,7 @@ export default function StoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const { userId, bookmarks, toggleBookmark, reactions, setReaction } = useAppStore();
-  const { iconPrimary } = useThemeColors();
+  const { iconPrimary, iconAccent } = useThemeColors();
   const track = useTrackInteraction();
 
   const { data: story, isLoading } = useStory(id);
@@ -130,8 +131,8 @@ export default function StoryScreen() {
     try {
       await WebBrowser.openBrowserAsync(safeUrl, {
         presentationStyle: WebBrowser.WebBrowserPresentationStyle.PAGE_SHEET,
-        controlsColor: "#174145",
-        toolbarColor: "#faf7f5",
+        controlsColor: COLORS.primary,
+        toolbarColor: COLORS.background,
         showTitle: true,
       });
     } catch {
@@ -181,7 +182,7 @@ export default function StoryScreen() {
       {/* Top bar */}
       <View className="flex-row items-center justify-between px-5 py-3 border-b border-border dark:border-dark-border">
         <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1">
-          <ArrowLeft size={16} color="#d18147" />
+          <ArrowLeft size={16} color={iconAccent} />
           <Text className="text-accent text-base">Back</Text>
         </Pressable>
         <View className="flex-row gap-4">
@@ -238,7 +239,7 @@ export default function StoryScreen() {
               className="flex-row items-center gap-1 active:opacity-70"
             >
               <Text className="text-accent text-xs font-medium">Read original</Text>
-              <ExternalLink size={12} color="#d18147" />
+              <ExternalLink size={12} color={iconAccent} />
             </Pressable>
           )}
         </View>
@@ -353,7 +354,7 @@ export default function StoryScreen() {
                       </Text>
                     )}
                   </View>
-                  <ExternalLink size={14} color="#d18147" />
+                  <ExternalLink size={14} color={iconAccent} />
                 </Pressable>
               ))}
             </View>

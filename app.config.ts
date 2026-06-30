@@ -27,7 +27,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   },
   web: {
     bundler: "metro",
-    output: "static",
+    // SPA (client-side) rendering. The previous "static" (SSG) pre-rendered each
+    // route in Node and hydrated in-browser, which left this native-heavy app
+    // stuck on the splash frame. "single" emits one client-rendered index.html.
+    output: "single",
     favicon: "./assets/favicon.png",
   },
   plugins: [

@@ -24,7 +24,7 @@ interface PreviewStory {
 export default function PreviewScreen() {
   const router = useRouter();
   const { userId, preferences, setOnboardingComplete } = useAppStore();
-  const { iconPrimary } = useThemeColors();
+  const { iconPrimary, iconAccent } = useThemeColors();
   const [generating, setGenerating] = useState(true);
   const [completing, setCompleting] = useState(false);
   const [previewStories, setPreviewStories] = useState<PreviewStory[]>([]);
@@ -171,7 +171,7 @@ export default function PreviewScreen() {
             {digestSummary && (
               <View className="bg-accent/5 border border-accent/20 rounded-2xl p-4 mb-5">
                 <View className="flex-row items-center gap-2 mb-2">
-                  <Sparkles size={14} color="#d18147" />
+                  <Sparkles size={14} color={iconAccent} />
                   <Text className="text-accent text-xs font-semibold uppercase tracking-wider">
                     {"Today's Summary"}
                   </Text>

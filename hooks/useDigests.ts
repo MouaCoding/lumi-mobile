@@ -50,6 +50,27 @@ export function useDigests(topics: string[], digestType: 'daily' | 'weekly' = 'd
   });
 }
 
+// Single digest by id — for the digest detail screen (app/digest/[id].tsx),
+// reached from the Archive and from digest deep-link notifications.
+export function useDigest(digestId: string | undefined) {
+  return useQuery({
+    queryKey: ['digest', digestId],
+    queryFn: async () => {
+      if (!digestId) return null;
+      const { data, error } = await supabase
+        .from('digests')
+        .select(DIGEST_LIST_COLUMNS)
+        .eq('id', digestId as any)
+        .not('published_at', 'is', null)
+        .maybeSingle();
+      if (error) throw error;
+      return data;
+    },
+    enabled: !!digestId,
+    staleTime: 1000 * 60 * 5,
+  });
+}
+
 // ─── Paginated variant ────────────────────────────────────────────────────────
 
 type DigestCursor = { digest_date: string; id: string } | null;

@@ -23,7 +23,7 @@ export function resolveNotificationTarget(
   const { type, data } = notification;
 
   if (isSafeId(data?.digestId)) {
-    return { pathname: "/(tabs)/", params: { digestId: data.digestId } };
+    return { pathname: "/digest/[id]", params: { id: data.digestId } };
   }
 
   if (isSafeId(data?.storyId)) {
@@ -89,7 +89,7 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
   switch (segment) {
     case "digest":
       return id
-        ? { pathname: "/(tabs)/", params: { digestId: id } }
+        ? { pathname: "/digest/[id]", params: { id } }
         : { pathname: "/(tabs)/" };
     case "story":
       return id

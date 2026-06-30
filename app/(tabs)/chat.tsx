@@ -210,7 +210,7 @@ export default function ChatScreen() {
             onPress={handleSend}
             disabled={isStreaming || !input.trim()}
           >
-            <Send size={18} color="#faf7f5" />
+            <Send size={18} color={COLORS.primaryForeground} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

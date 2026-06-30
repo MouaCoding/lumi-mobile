@@ -12,7 +12,7 @@ import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
 function DigestRow({ item }: { item: any }) {
   const router = useRouter();
-  const { iconMuted } = useThemeColors();
+  const { iconMuted, iconAccent } = useThemeColors();
   const cat = CATEGORIES.find((c) => c.slug === item.category_slug);
   const dateLabel = item.digest_date
     ? new Date(item.digest_date + "T00:00:00").toLocaleDateString("en-US", {
@@ -25,12 +25,14 @@ function DigestRow({ item }: { item: any }) {
     <Pressable
       className="mx-5 mb-3 bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl p-4 flex-row items-start gap-3 active:opacity-80"
       style={SHADOWS.soft}
-      onPress={() => router.push("/(tabs)")}
+      // pathname cast: typed-route union regenerates on `expo start`; the route
+      // exists and bundles (app/digest/[id].tsx). Matches deepLinking.ts.
+      onPress={() => router.push({ pathname: "/digest/[id]" as never, params: { id: item.id } })}
     >
       <View className="w-12 h-12 rounded-xl bg-muted dark:bg-dark-muted items-center justify-center flex-shrink-0">
         {isWeekly
           ? <BookOpen size={24} color={iconMuted} />
-          : <Sun size={24} color="#d18147" />
+          : <Sun size={24} color={iconAccent} />
         }
       </View>
 

@@ -213,7 +213,7 @@ export default function FeedScreen() {
         </Text>
         {fatigueLevel >= 0.6 && (
           <View className="mt-2 flex-row items-center gap-1.5 self-start bg-accent/10 px-2.5 py-1 rounded-full">
-            <Sparkles size={10} color="#d18147" />
+            <Sparkles size={10} color={COLORS.accent} />
             <Text className="text-accent text-[10px] font-semibold uppercase tracking-wider">
               Balanced for you
             </Text>
@@ -263,7 +263,7 @@ export default function FeedScreen() {
         />
         {digestConfig && !aiChatOpen && (
           <View className="flex-row items-center justify-center gap-1 mt-1.5">
-            <Sparkles size={12} color="#d18147" />
+            <Sparkles size={12} color={COLORS.accent} />
             <Text className="text-accent text-xs uppercase tracking-wider font-semibold">
               AI config · {digestConfig.topics.length} topics · {digestConfig.frequency}
             </Text>
@@ -398,9 +398,9 @@ export default function FeedScreen() {
             className="flex-row items-center justify-center gap-2.5 bg-primary w-full py-4 rounded-2xl mt-4 active:opacity-80 disabled:opacity-50"
           >
             {isGenerating ? (
-              <ActivityIndicator size="small" color="#faf7f5" />
+              <ActivityIndicator size="small" color={COLORS.primaryForeground} />
             ) : (
-              <Wand2 size={17} color="#faf7f5" />
+              <Wand2 size={17} color={COLORS.primaryForeground} />
             )}
             <Text className="text-primary-foreground font-semibold text-base">
               {isGenerating ? "Generating your digest…" : "Generate my digest"}

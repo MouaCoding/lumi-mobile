@@ -2,6 +2,7 @@ import "react-native-url-polyfill/auto";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { createClient } from "@supabase/supabase-js";
 import Constants from "expo-constants";
+import { Platform } from "react-native";
 import type { Database } from "@/types/supabase";
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from "@/lib/config";
 import { SecureStoreAdapter } from "@/lib/secureStorageAdapter";
@@ -21,9 +22,14 @@ const isExpoGo =
   Constants.executionEnvironment === "storeClient" ||
   Constants.appOwnership === "expo";
 
+// Web has no keychain — expo-secure-store is native-only. Use AsyncStorage
+// (localStorage on web) there, same as Expo Go. Native release/standalone builds
+// use the encrypted SecureStore adapter.
+const useAsyncStorage = isExpoGo || Platform.OS === "web";
+
 export const supabase = createClient<Database>(SUPABASE_URL, SUPABASE_ANON_KEY, {
   auth: {
-    storage: isExpoGo ? AsyncStorage : SecureStoreAdapter,
+    storage: useAsyncStorage ? AsyncStorage : SecureStoreAdapter,
     autoRefreshToken: true,
     persistSession: true,
     detectSessionInUrl: false,

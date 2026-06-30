@@ -32,8 +32,8 @@ describe("parseDeepLinkUrl", () => {
 
   it("parses lumi://digest/:id", () => {
     const result = parseDeepLinkUrl("lumi://digest/abc123");
-    expect(result?.pathname).toBe("/(tabs)/");
-    expect(result?.params?.digestId).toBe("abc123");
+    expect(result?.pathname).toBe("/digest/[id]");
+    expect(result?.params?.id).toBe("abc123");
   });
 
   it("parses lumi://story/:id", () => {
