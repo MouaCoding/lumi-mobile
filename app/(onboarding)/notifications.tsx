@@ -14,9 +14,10 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { Sparkles, Bell, Send, Settings2 } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
+import { toDbChannels } from "@/constants/channels";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { streamChat } from "@/lib/stream-chat";
-import { parseDigestConfigFromMessage } from "@/lib/digest-config-types";
+import { streamChat } from "@/features/chat/lib/stream-chat";
+import { parseDigestConfigFromMessage } from "@/features/digest/types/digestConfig";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
 import { LumiAnimation } from "@/components/LumiAnimation";
@@ -146,7 +147,7 @@ export default function NotificationsScreen() {
         await supabase.from("user_preferences").upsert(
           {
             user_id: userId,
-            delivery_channels: channels.map((c) => (c === "app" ? "in_app" : c)) as any,
+            delivery_channels: toDbChannels(channels),
           },
           { onConflict: "user_id" },
         );

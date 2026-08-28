@@ -32,7 +32,7 @@ export async function fetchNotifications(
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) throw new Error("Not authenticated");
 
-  let query = (supabase as any)
+  let query = supabase
     .from("notifications")
     .select("*", { count: "exact" })
     .eq("user_id", session.user.id)
@@ -58,7 +58,7 @@ export async function fetchUnreadCount(): Promise<number> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return 0;
 
-  const { count, error } = await (supabase as any)
+  const { count, error } = await supabase
     .from("notifications")
     .select("*", { count: "exact", head: true })
     .eq("user_id", session.user.id)
@@ -130,7 +130,7 @@ export async function sendTestNotification(params: {
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const { error } = await (supabase as any).from("notifications").insert({
+  const { error } = await supabase.from("notifications").insert({
     user_id: user.id,
     type,
     title: title ?? "Test notification",
@@ -147,7 +147,7 @@ export async function sendTestNotification(params: {
 }
 
 export async function fetchNotificationPreferences(): Promise<NotificationPreferences | null> {
-  const { data, error } = await (supabase as any)
+  const { data, error } = await supabase
     .from("notification_preferences")
     .select("*")
     .maybeSingle();
@@ -162,7 +162,7 @@ export async function upsertNotificationPreferences(
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) throw new Error("Not authenticated");
 
-  const { error } = await (supabase as any)
+  const { error } = await supabase
     .from("notification_preferences")
     .upsert(
       { ...prefs, user_id: user.id, updated_at: new Date().toISOString() },

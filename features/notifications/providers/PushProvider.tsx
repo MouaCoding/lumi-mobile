@@ -1,5 +1,6 @@
-import { createContext, useContext, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
+import { Linking } from "react-native";
 import { useRouter } from "expo-router";
 import type { PropsWithChildren } from "react";
 import {
@@ -10,28 +11,49 @@ import {
 import { useNotificationStore } from "../stores/notificationStore";
 import { useNotificationNavigation } from "../hooks/useNotificationNavigation";
 import { trackNotificationOpened, trackNotificationReceived } from "../utils/analytics";
-import { parseDeepLinkUrl } from "../utils/deepLinking";
+import { navigateToDeepLinkUrl } from "../utils/deepLinking";
 import { useAppStore } from "@/lib/store";
 import type { AppNotification } from "../types";
 import { queryClient } from "@/lib/query-client";
 import { UNREAD_COUNT_QUERY_KEY } from "../hooks/useUnreadNotifications";
 import { NOTIFICATIONS_QUERY_KEY } from "../hooks/useNotifications";
 
-interface PushContextValue {
-  expoPushToken: string | null;
+/** Builds a minimal AppNotification from a raw push payload's title/body/data
+ * — used for both the cold-start/foreground tap handler and the foreground
+ * receipt listener below, which previously each built this object inline. */
+function toAppNotification(content: {
+  title?: string | null;
+  body?: string | null;
+  data: Record<string, unknown>;
+}): AppNotification {
+  return {
+    id: (content.data.notificationId as string) ?? "",
+    user_id: "",
+    type: (content.data.type as AppNotification["type"]) ?? "daily_digest_ready",
+    title: content.title ?? "",
+    body: content.body ?? "",
+    data: content.data,
+    priority: "normal",
+    delivery_channels: ["push"],
+    read: false,
+    read_at: null,
+    created_at: new Date().toISOString(),
+  };
 }
 
-const PushContext = createContext<PushContextValue>({ expoPushToken: null });
-
-export function usePush() {
-  return useContext(PushContext);
-}
-
+/**
+ * Mounts push-notification handling (permission/token registration, tap
+ * navigation, foreground receipts) plus `lumi://` deep links opened from
+ * outside the app (browser, email, QR code, another app). Previously exposed
+ * a PushContext whose only value was a ref snapshot that could never trigger
+ * a re-render in consumers, and had no consumers anyway
+ * (docs/ENGINEERING_AUDIT.md §5/§4) — dropped in favor of plain effects.
+ */
 export function PushProvider({ children }: PropsWithChildren) {
   const { isAuthenticated } = useAppStore();
   const { setHasPermission, setPermissionChecked } = useNotificationStore();
   const { navigate } = useNotificationNavigation();
-  const tokenRef = useRef<string | null>(null);
+  const router = useRouter();
   const responseListenerRef = useRef<Notifications.EventSubscription | null>(null);
   const foregroundListenerRef = useRef<Notifications.EventSubscription | null>(null);
 
@@ -46,7 +68,6 @@ export function PushProvider({ children }: PropsWithChildren) {
     if (!isAuthenticated) return;
 
     registerForPushNotifications().then((token) => {
-      tokenRef.current = token;
       setHasPermission(token !== null);
       setPermissionChecked(true);
     });
@@ -71,21 +92,11 @@ export function PushProvider({ children }: PropsWithChildren) {
     // tracks analytics for push receipts that arrive while the app is open.
     foregroundListenerRef.current = Notifications.addNotificationReceivedListener(
       (notification) => {
-        const data = notification.request.content.data as Record<string, unknown>;
-
-        const synthetic: AppNotification = {
-          id: (data.notificationId as string) ?? "",
-          user_id: "",
-          type: (data.type as AppNotification["type"]) ?? "daily_digest_ready",
-          title: notification.request.content.title ?? "",
-          body: notification.request.content.body ?? "",
-          data,
-          priority: "normal",
-          delivery_channels: ["push"],
-          read: false,
-          read_at: null,
-          created_at: new Date().toISOString(),
-        };
+        const synthetic = toAppNotification({
+          title: notification.request.content.title,
+          body: notification.request.content.body,
+          data: notification.request.content.data as Record<string, unknown>,
+        });
 
         trackNotificationReceived(synthetic);
 
@@ -102,34 +113,33 @@ export function PushProvider({ children }: PropsWithChildren) {
     };
   }, []);
 
+  // Handle lumi:// URLs opened from outside the app — cold start (app.json's
+  // `scheme` launched it) and while already running.
+  useEffect(() => {
+    Linking.getInitialURL().then((url) => {
+      if (url) navigateToDeepLinkUrl(router, url);
+    });
+
+    const subscription = Linking.addEventListener("url", ({ url }) => {
+      navigateToDeepLinkUrl(router, url);
+    });
+
+    return () => subscription.remove();
+  }, [router]);
+
   function handleNotificationResponse(
     response: Notifications.NotificationResponse,
   ): void {
     const { notification } = response;
-    const data = notification.request.content.data as Record<string, unknown>;
-
-    // Build a minimal AppNotification from push payload for navigation/analytics
-    const synthetic: AppNotification = {
-      id: (data.notificationId as string) ?? "",
-      user_id: "",
-      type: data.type as AppNotification["type"] ?? "daily_digest_ready",
-      title: notification.request.content.title ?? "",
-      body: notification.request.content.body ?? "",
-      data,
-      priority: "normal",
-      delivery_channels: ["push"],
-      read: false,
-      read_at: null,
-      created_at: new Date().toISOString(),
-    };
+    const synthetic = toAppNotification({
+      title: notification.request.content.title,
+      body: notification.request.content.body,
+      data: notification.request.content.data as Record<string, unknown>,
+    });
 
     trackNotificationOpened(synthetic, "push");
     navigate(synthetic, "push");
   }
 
-  return (
-    <PushContext.Provider value={{ expoPushToken: tokenRef.current }}>
-      {children}
-    </PushContext.Provider>
-  );
+  return <>{children}</>;
 }

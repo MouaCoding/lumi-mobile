@@ -5,7 +5,8 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppStore } from "@/lib/store";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
-import { TopicSelector } from "@/components/TopicSelector";
+import type { CategorySlug } from "@/constants/categories";
+import { TopicSelector } from "@/features/preferences/components/TopicSelector";
 import { LumiAnimation } from "@/components/LumiAnimation";
 
 export default function TopicsScreen() {
@@ -13,7 +14,7 @@ export default function TopicsScreen() {
   const preferences = useAppStore((s) => s.preferences);
   const setPreferences = useAppStore((s) => s.setPreferences);
   const isPremium = useAppStore((s) => s.isPremium);
-  const [selected, setSelected] = useState<Set<string>>(
+  const [selected, setSelected] = useState<Set<CategorySlug>>(
     new Set(preferences.topics)
   );
 
@@ -54,7 +55,6 @@ export default function TopicsScreen() {
           selected={selected}
           onChange={setSelected}
           isPremium={isPremium}
-          freeTierLimit={1}
         />
       </ScrollView>
 

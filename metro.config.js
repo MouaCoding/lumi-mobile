@@ -29,19 +29,6 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     return { type: "empty" };
   }
 
-  // ── @stripe/stripe-react-native stub (web only) ───────────────────────────
-  // Stripe's RN SDK imports native-only modules (codegenNativeCommands) that
-  // can't bundle for web. It's eagerly imported in app/_layout.tsx for the
-  // static route analyzer; MaybeStripeProvider already skips rendering it on
-  // web, so stubbing the module on web is safe.
-  if (
-    platform === "web" &&
-    (moduleName === "@stripe/stripe-react-native" ||
-      moduleName.startsWith("@stripe/stripe-react-native/"))
-  ) {
-    return { type: "empty" };
-  }
-
   // ── react-native-purchases stub (Expo Go only) ────────────────────────────
   // RevenueCat's SDK runs module-level NativeEventEmitter setup on load, which
   // crashes Expo Go. Stub it to an empty module unless this is an EAS native

@@ -1,21 +1,19 @@
 import "../global.css";
-import { useEffect, useState, type PropsWithChildren } from "react";
-import { LogBox, Platform } from "react-native";
+import { useEffect, useState } from "react";
+import { LogBox } from "react-native";
 import { Stack, useRouter, useSegments, useNavigationContainerRef } from "expo-router";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { StripeProvider } from "@stripe/stripe-react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import Constants from "expo-constants";
 import { useColorScheme } from "nativewind";
 import { queryClient } from "@/lib/query-client";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/hooks/useAuth";
 import { NotificationProvider } from "@/features/notifications/providers/NotificationProvider";
 import { PushProvider } from "@/features/notifications/providers/PushProvider";
-import { RevenueCatProvider } from "@/providers/RevenueCatProvider";
+import { RevenueCatProvider } from "@/features/billing/providers/RevenueCatProvider";
 import { InAppNotificationBanner } from "@/features/notifications/components/InAppNotificationBanner";
 import { AppSplashScreen } from "@/components/AppSplashScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -42,40 +40,10 @@ Sentry.init({
 });
 
 // Suppress known Expo Go incompatibilities — these do not affect device/simulator builds:
-// • @stripe/stripe-react-native declares forwardRef render functions without a ref param (React 19 deprecation).
 // • react-native-worklets TurboModule cannot install in Expo Go's sandbox.
 LogBox.ignoreLogs([
-  "forwardRef render functions accept exactly two parameters",
   "Exception in HostFunction",
 ]);
-
-// @stripe/stripe-react-native requires a native development build — not available in Expo Go.
-// StripeProvider is skipped at render time in Expo Go; the top-level import is kept so
-// Expo Router's static file analyzer can resolve the module and detect the default export.
-function MaybeStripeProvider({ children }: PropsWithChildren) {
-  const stripeKey =
-    (Constants.expoConfig?.extra?.stripePublishableKey as string | undefined) ?? "";
-
-  if (__DEV__ && !stripeKey) {
-    console.warn(
-      "[Lumi] EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY is not set — payments will not work."
-    );
-  }
-
-  // executionEnvironment === "storeClient" means running inside Expo Go.
-  // Stripe's native module is not bundled in Expo Go, and on web it is stubbed
-  // (metro.config.js) because the SDK imports native-only modules — so skip the
-  // provider in both cases.
-  if (Constants.executionEnvironment === "storeClient" || Platform.OS === "web") {
-    return <>{children}</>;
-  }
-
-  return (
-    <StripeProvider publishableKey={stripeKey}>
-      <>{children}</>
-    </StripeProvider>
-  );
-}
 
 // In Expo Go, expo-splash-screen can reject (the native module isn't always
 // installed); swallow it so we don't get an unhandled-rejection warning.
@@ -173,18 +141,6 @@ function RootLayoutInner() {
           name="settings/notifications"
           options={{ presentation: "card", animation: "slide_from_right" }}
         />
-        <Stack.Screen
-          name="settings/topics"
-          options={{ presentation: "card", animation: "slide_from_right" }}
-        />
-        <Stack.Screen
-          name="settings/tone"
-          options={{ presentation: "card", animation: "slide_from_right" }}
-        />
-        <Stack.Screen
-          name="settings/schedule"
-          options={{ presentation: "card", animation: "slide_from_right" }}
-        />
         <Stack.Screen name="+not-found" />
       </Stack>
       <InAppNotificationBanner />
@@ -206,17 +162,15 @@ function RootLayout() {
     <GestureHandlerRootView className="flex-1">
       <SafeAreaProvider>
         <QueryClientProvider client={queryClient}>
-          <MaybeStripeProvider>
-            <NotificationProvider>
-              <PushProvider>
-                <RevenueCatProvider>
-                  <ErrorBoundary>
-                    <RootLayoutInner />
-                  </ErrorBoundary>
-                </RevenueCatProvider>
-              </PushProvider>
-            </NotificationProvider>
-          </MaybeStripeProvider>
+          <NotificationProvider>
+            <PushProvider>
+              <RevenueCatProvider>
+                <ErrorBoundary>
+                  <RootLayoutInner />
+                </ErrorBoundary>
+              </RevenueCatProvider>
+            </PushProvider>
+          </NotificationProvider>
         </QueryClientProvider>
       </SafeAreaProvider>
     </GestureHandlerRootView>

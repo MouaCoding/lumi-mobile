@@ -6,25 +6,12 @@ import { removeDeviceToken } from "@/features/notifications/services/notificatio
 import { useNotificationStore } from "@/features/notifications/stores/notificationStore";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
+import { toUiChannels } from "@/constants/channels";
+import { ensureProfileForUser } from "@/features/preferences/lib/userPreferences";
 import type { Session } from "@supabase/supabase-js";
 import * as Sentry from "@sentry/react-native";
 
 const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
-
-async function ensureProfile(userId: string, displayName: string) {
-  const { data } = await supabase
-    .from("profiles")
-    .select("id")
-    .eq("id", userId)
-    .maybeSingle();
-
-  if (!data) {
-    await supabase.from("profiles").insert({
-      id: userId,
-      display_name: displayName,
-    });
-  }
-}
 
 export function useAuth() {
   const {
@@ -37,6 +24,7 @@ export function useAuth() {
     setOnboardingComplete,
     setPreferences,
     setBookmarks,
+    setReactions,
     setPremium,
     setSubscriptionLastCheckedAt,
     signOut: storeSignOut,
@@ -44,7 +32,7 @@ export function useAuth() {
   const { reset: resetNotifications } = useNotificationStore();
 
   // Serialize syncUserData calls so simultaneous INITIAL_SESSION + SIGNED_IN
-  // events (race on cold start) don't trigger two Stripe API calls.
+  // events (race on cold start) don't trigger two check-subscription calls.
   const syncLockRef = useRef<Promise<void>>(Promise.resolve());
 
   const syncUserData = async (session: Session) => {
@@ -73,7 +61,7 @@ export function useAuth() {
     setProfileSynced(false);
 
     try {
-      await ensureProfile(user.id, displayName);
+      await ensureProfileForUser(user.id, displayName);
 
       const { data: profile } = await supabase
         .from("profiles")
@@ -93,27 +81,14 @@ export function useAuth() {
         .maybeSingle();
 
       if (prefs) {
-        const channelMap: Record<string, string> = {
-          in_app: "app",
-          push: "push",
-          email: "email",
-        };
-        const uiChannels = (prefs.delivery_channels ?? ["push"]).map(
-          (c) => channelMap[c] ?? c
-        );
         setPreferences({
           topics: prefs.selected_topics ?? [],
           tone: prefs.selected_tone ?? "neutral",
           dailyDigest: prefs.daily_digest,
           weeklyDeepDive: prefs.weekly_deep_dive,
           deliveryTime: prefs.delivery_time?.slice(0, 5) ?? "08:00",
-          channels: uiChannels,
-          // digest_style column added in RFC-013; types/supabase.ts is the
-          // read-only generated copy, so read it via a cast.
-          digestStyle:
-            (prefs as { digest_style?: string }).digest_style === "bites"
-              ? "bites"
-              : "standard",
+          channels: toUiChannels(prefs.delivery_channels ?? ["push"]),
+          digestStyle: prefs.digest_style === "bites" ? "bites" : "standard",
         });
       }
 
@@ -123,6 +98,18 @@ export function useAuth() {
         .eq("user_id", user.id);
       if (bookmarkData) {
         setBookmarks(bookmarkData.map((b) => b.story_id));
+      }
+
+      // Hydrate reactions so they survive app restart (docs/ENGINEERING_AUDIT.md F-6)
+      // — previously only ever written locally, never read back from the server.
+      const { data: reactionData } = await supabase
+        .from("reactions")
+        .select("story_id, reaction_type")
+        .eq("user_id", user.id);
+      if (reactionData) {
+        setReactions(
+          Object.fromEntries(reactionData.map((r) => [r.story_id, r.reaction_type])),
+        );
       }
 
       const now = Date.now();

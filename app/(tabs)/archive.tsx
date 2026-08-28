@@ -2,15 +2,15 @@ import { View, Text, FlatList, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { Archive, Sun, ChevronRight, BookOpen } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
-import { useDigestsInfinite } from "@/hooks/useDigests";
-import { CATEGORIES } from "@/constants/categories";
+import { useDigestsInfinite, type DigestArchiveRow } from "@/features/digest/hooks/useDigests";
+import { CATEGORIES, type CategorySlug } from "@/constants/categories";
 import { SHADOWS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { SkeletonCard } from "@/components/SkeletonCard";
+import { SkeletonCard } from "@/features/digest/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
-function DigestRow({ item }: { item: any }) {
+function DigestRow({ item }: { item: DigestArchiveRow }) {
   const router = useRouter();
   const { iconMuted, iconAccent } = useThemeColors();
   const cat = CATEGORIES.find((c) => c.slug === item.category_slug);
@@ -68,8 +68,8 @@ function DigestRow({ item }: { item: any }) {
 }
 
 export default function ArchiveScreen() {
-  const { preferences } = useAppStore();
-  const topics = preferences.topics.length ? preferences.topics : ["ai"];
+  const preferences = useAppStore((s) => s.preferences);
+  const topics: CategorySlug[] = preferences.topics.length ? preferences.topics : ["ai"];
 
   const {
     data,
@@ -97,7 +97,7 @@ export default function ArchiveScreen() {
       ) : (
         <FlatList
           data={allDigests}
-          keyExtractor={(item: any) => item.id}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => <DigestRow item={item} />}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6 pt-2"

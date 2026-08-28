@@ -13,7 +13,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 ### Root
 | Path | Purpose |
 |------|---------|
-| [app/_layout.tsx](../app/_layout.tsx) | Root stack; mounts `AuthGate`, providers (Query, Notification, Push), splash, theme |
+| [app/_layout.tsx](../app/_layout.tsx) | Root stack; mounts `AuthGate`, providers (Query, Notification, Push, RevenueCat), splash, theme |
 | [app/+not-found.tsx](../app/+not-found.tsx) | 404 screen for unmatched routes |
 
 ### (auth) — unauthenticated flow
@@ -32,40 +32,99 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 | [app/(onboarding)/tone.tsx](../app/(onboarding)/tone.tsx) | Pick digest writing tone |
 | [app/(onboarding)/schedule.tsx](../app/(onboarding)/schedule.tsx) | Pick digest delivery cadence |
 | [app/(onboarding)/notifications.tsx](../app/(onboarding)/notifications.tsx) | Request push permission |
-| [app/(onboarding)/preview.tsx](../app/(onboarding)/preview.tsx) | Show first generated digest preview |
+| [app/(onboarding)/preview.tsx](../app/(onboarding)/preview.tsx) | Show first generated digest preview; completes onboarding |
 
 ### (tabs) — main authenticated app
 | Path | Purpose |
 |------|---------|
 | [app/(tabs)/_layout.tsx](../app/(tabs)/_layout.tsx) | Bottom tab bar config |
-| [app/(tabs)/index.tsx](../app/(tabs)/index.tsx) | Today's digest feed (Home) |
+| [app/(tabs)/index.tsx](../app/(tabs)/index.tsx) | Today's digest feed (Home) — standard + Bites modes |
 | [app/(tabs)/chat.tsx](../app/(tabs)/chat.tsx) | AI chat about current digest |
 | [app/(tabs)/library.tsx](../app/(tabs)/library.tsx) | Bookmarked / saved stories |
 | [app/(tabs)/archive.tsx](../app/(tabs)/archive.tsx) | Past digests browser |
-| [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) | Settings hub |
+| [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) | Settings hub (subscription, topics, tone, schedule, channels, account) |
 
 ### Detail & secondary routes
 | Path | Purpose |
 |------|---------|
-| [app/story/[id].tsx](../app/story/[id].tsx) | Single story detail (citations, reactions, AI chat) |
+| [app/story/[id].tsx](../app/story/[id].tsx) | Single story detail (citations, reactions, summary blocks) |
+| [app/digest/[id].tsx](../app/digest/[id].tsx) | Past-digest detail (reached from Archive / notifications) |
 | [app/notifications/index.tsx](../app/notifications/index.tsx) | Notification center inbox |
-| [app/settings/topics.tsx](../app/settings/topics.tsx) | Edit topics (post-onboarding) |
-| [app/settings/tone.tsx](../app/settings/tone.tsx) | Edit tone |
-| [app/settings/schedule.tsx](../app/settings/schedule.tsx) | Edit schedule |
 | [app/settings/notifications.tsx](../app/settings/notifications.tsx) | Notification preferences + quiet hours |
+
+Note: `app/settings/topics.tsx`, `tone.tsx`, `schedule.tsx` were removed (2026-07) — they duplicated the settings hub's inline editors and had drifted (different free-tier topic caps). All topic/tone/schedule editing now lives inline in `app/(tabs)/settings.tsx`.
 
 ---
 
 ## Features — [features/](../features/)
 
-Self-contained vertical slices. Each feature owns its hooks, components, stores, services, types, and tests.
+Self-contained vertical slices. Each feature owns its hooks, components, stores, services, types, and tests. Cross-feature UI primitives stay in `components/ui/`; cross-cutting infra (Supabase client, Zustand store, query client) stays in `lib/`.
+
+### digest — [features/digest/](../features/digest/)
+Feed, story/digest data, personalization ranking, and the Bites compact-digest mode.
+
+**Hooks**
+- [hooks/useStoriesInfinite.ts](../features/digest/hooks/useStoriesInfinite.ts) — paginated stories, story/citations/summary-blocks detail, bookmark + reaction mutations, global-importance override, recently-viewed suppression
+- [hooks/useDigests.ts](../features/digest/hooks/useDigests.ts) — digest list/detail + paginated archive
+- [hooks/useDigestStories.ts](../features/digest/hooks/useDigestStories.ts) — stories belonging to one digest
+- [hooks/useGenerateDigest.ts](../features/digest/hooks/useGenerateDigest.ts) — triggers `generate-digest` edge function
+- [hooks/useTrackInteraction.ts](../features/digest/hooks/useTrackInteraction.ts) — fire-and-forget interaction tracking
+- [hooks/ranking.ts](../features/digest/hooks/ranking.ts) — `useInterestScores`, `useRankedStories`, fatigue rebalancing, `scoreStory`
+- [hooks/useBookmarkToggle.ts](../features/digest/hooks/useBookmarkToggle.ts) — `useIsBookmarked` (per-id selector) + optimistic toggle-with-rollback
+
+**Constants**
+- [constants/ranking.ts](../features/digest/constants/ranking.ts) — fatigue thresholds, scoring weights, global-importance threshold
+- [constants/blockTypes.ts](../features/digest/constants/blockTypes.ts) — summary_blocks.block_type → display style lookup
+
+**Types**
+- [types/digestConfig.ts](../features/digest/types/digestConfig.ts) — `DigestConfig` parser/validator for AI-chat config extraction
+
+**Components**
+- [components/StoryCard.tsx](../features/digest/components/StoryCard.tsx) — feed story tile (memoized; tap → `/story/[id]`)
+- [components/DigestSection.tsx](../features/digest/components/DigestSection.tsx) — feed section header + rail
+- [components/SkeletonCard.tsx](../features/digest/components/SkeletonCard.tsx) — story-card loading state
+- [components/ActionableTakeaway.tsx](../features/digest/components/ActionableTakeaway.tsx) — "what to do" block
+- [components/CrossTopicInsight.tsx](../features/digest/components/CrossTopicInsight.tsx) — cross-section synthesis block
+- [components/EmergingSignalCard.tsx](../features/digest/components/EmergingSignalCard.tsx) — under-the-radar story block
+- [components/CategoryPill.tsx](../features/digest/components/CategoryPill.tsx) — topic chip
+- [components/bites/](../features/digest/components/bites/) — BitesDigest, BiteCard, BitesToggle, DigestHook, MorselFooter, QuickBites (RFC-013 compact digest)
+
+**Tests:** [__tests__/](../features/digest/__tests__/) — ranking, useDigests (F-1 column-projection regression), useStoriesInfinite (RLS invariant), digestConfig
+
+### chat — [features/chat/](../features/chat/)
+AI chat: full-screen "Ask Lumi" tab and the inline digest-config chat panel.
+
+- [hooks/useStreamingChat.ts](../features/chat/hooks/useStreamingChat.ts) — shared streaming orchestration (history building, delta accumulation, error/phantom-message handling) used by both chat surfaces
+- [lib/stream-chat.ts](../features/chat/lib/stream-chat.ts) — SSE stream parser + fetch to `chat` edge function
+- [stores/chatStore.ts](../features/chat/stores/chatStore.ts) — Zustand-persisted chat history (AsyncStorage)
+- [components/DigestAIChat.tsx](../features/chat/components/DigestAIChat.tsx) — inline chat panel on the feed that extracts `DigestConfig`
+- **Tests:** [__tests__/stream-chat-sse.test.ts](../features/chat/__tests__/stream-chat-sse.test.ts)
+
+### billing — [features/billing/](../features/billing/)
+RevenueCat native IAP — the only mobile purchase path (App Store / Play Store require native IAP for digital subscriptions; Stripe was removed from mobile 2026-07, see RFC-012).
+
+- [lib/revenuecat.ts](../features/billing/lib/revenuecat.ts) — RevenueCat SDK wrapper (purchase, restore, native subscription-management deep link)
+- [providers/RevenueCatProvider.tsx](../features/billing/providers/RevenueCatProvider.tsx) — configures RevenueCat for the signed-in user
+- [hooks/useSubscription.ts](../features/billing/hooks/useSubscription.ts) — `purchase` / `restore` / `manageSubscription`
+- [hooks/useCredits.ts](../features/billing/hooks/useCredits.ts) — AI credit balance
+- **Tests:** [__tests__/credits.test.ts](../features/billing/__tests__/credits.test.ts)
+
+### preferences — [features/preferences/](../features/preferences/)
+Topic/tone/schedule/channel preference editing.
+
+- [lib/userPreferences.ts](../features/preferences/lib/userPreferences.ts) — normalize + persist preferences to `user_preferences`
+- [hooks/useSavePreferences.ts](../features/preferences/hooks/useSavePreferences.ts) — optimistic save with rollback + error alert (the single facade all preference screens use)
+- [hooks/useTimePicker.ts](../features/preferences/hooks/useTimePicker.ts) — shared preset/custom delivery-time picker state machine
+- [components/TopicSelector.tsx](../features/preferences/components/TopicSelector.tsx) — multi-select topic grid (onboarding)
+- [components/ToneCard.tsx](../features/preferences/components/ToneCard.tsx) — tone option tile (onboarding)
+- **Tests:** [__tests__/userPreferences.test.ts](../features/preferences/__tests__/userPreferences.test.ts)
 
 ### notifications — [features/notifications/](../features/notifications/)
-End-to-end notification system: in-app banners, push (Expo Push), realtime, badges, quiet hours, deep-linking.
+End-to-end notification system: in-app banners, push (Expo Push), realtime, badges, quiet hours + weekend mute, deep-linking.
 
 **Providers** (wired into root layout)
-- [providers/NotificationProvider.tsx](../features/notifications/providers/NotificationProvider.tsx) — in-app banner host
-- [providers/PushProvider.tsx](../features/notifications/providers/PushProvider.tsx) — Expo push token registration + handler
+- [providers/NotificationProvider.tsx](../features/notifications/providers/NotificationProvider.tsx) — unread count / realtime / badge side-effects
+- [providers/PushProvider.tsx](../features/notifications/providers/PushProvider.tsx) — Expo push token registration + tap handling + `lumi://` OS deep links
 
 **Screens**
 - [screens/NotificationCenter.tsx](../features/notifications/screens/NotificationCenter.tsx) — inbox list
@@ -75,10 +134,10 @@ End-to-end notification system: in-app banners, push (Expo Push), realtime, badg
 - [hooks/useNotifications.ts](../features/notifications/hooks/useNotifications.ts) — inbox query/mutations
 - [hooks/useUnreadNotifications.ts](../features/notifications/hooks/useUnreadNotifications.ts) — unread count
 - [hooks/usePushPermissions.ts](../features/notifications/hooks/usePushPermissions.ts) — OS permission state
-- [hooks/useNotificationPreferences.ts](../features/notifications/hooks/useNotificationPreferences.ts) — per-channel prefs CRUD
+- [hooks/useNotificationPreferences.ts](../features/notifications/hooks/useNotificationPreferences.ts) — per-channel prefs CRUD (quiet hours, weekend mute)
 - [hooks/useNotificationNavigation.ts](../features/notifications/hooks/useNotificationNavigation.ts) — deep-link router
 - [hooks/useNotificationBadges.ts](../features/notifications/hooks/useNotificationBadges.ts) — app-icon badge sync
-- [hooks/useRealtimeNotifications.ts](../features/notifications/hooks/useRealtimeNotifications.ts) — Supabase realtime subscription
+- [hooks/useRealtimeNotifications.ts](../features/notifications/hooks/useRealtimeNotifications.ts) — Supabase realtime subscription; suppresses banner/local-push during quiet hours or weekend mute
 
 **Components**
 - [components/InAppNotificationBanner.tsx](../features/notifications/components/InAppNotificationBanner.tsx) — toast banner
@@ -93,11 +152,13 @@ End-to-end notification system: in-app banners, push (Expo Push), realtime, badg
 - [services/notificationService.ts](../features/notifications/services/notificationService.ts) — Supabase CRUD wrapper
 - [services/pushService.ts](../features/notifications/services/pushService.ts) — Expo push token lifecycle
 - [stores/notificationStore.ts](../features/notifications/stores/notificationStore.ts) — Zustand: unread cache, banner queue
-- [utils/quietHours.ts](../features/notifications/utils/quietHours.ts) — quiet-hours suppression logic
-- [utils/deepLinking.ts](../features/notifications/utils/deepLinking.ts) — payload → in-app route
-- [utils/analytics.ts](../features/notifications/utils/analytics.ts) — notification events
-- [types/index.ts](../features/notifications/types/index.ts) — feature types
-- [__tests__/](../features/notifications/__tests__/) — jest suites for store, types, quietHours, deepLinking
+- [utils/quietHours.ts](../features/notifications/utils/quietHours.ts) — `isInQuietHours`, `isWeekend`, label/format helpers
+- [utils/deepLinking.ts](../features/notifications/utils/deepLinking.ts) — notification/URL → in-app route resolution + navigation (`navigateToTarget`, `navigateFromNotification`, `navigateToDeepLinkUrl`, `parseDeepLinkUrl`)
+- [utils/grouping.ts](../features/notifications/utils/grouping.ts) — `groupNotifications` (Today/Yesterday/This Week/Earlier)
+- [utils/notificationIcon.ts](../features/notifications/utils/notificationIcon.ts) — `getNotificationIcon` (exhaustive `Record<NotificationType, Icon>`)
+- [utils/analytics.ts](../features/notifications/utils/analytics.ts) — notification events (no-op + dev warning until `initAnalytics()` is wired to a real backend)
+- [types/index.ts](../features/notifications/types/index.ts) — feature types only (runtime logic lives in the utils above)
+- [__tests__/](../features/notifications/__tests__/) — grouping, notificationIcon, deepLinking, notificationStore, quietHours
 
 ---
 
@@ -112,67 +173,42 @@ Cross-feature UI. shadcn-style primitives in `components/ui/`.
 - [SourceBadge.tsx](../components/ui/SourceBadge.tsx) — RSS-source pill
 - [TopNavBar.tsx](../components/ui/TopNavBar.tsx) — screen header
 - [Paywall.tsx](../components/ui/Paywall.tsx) — premium gate sheet
-- [index.ts](../components/ui/index.ts) — barrel exports
-
-### Digest / story
-- [StoryCard.tsx](../components/StoryCard.tsx) — feed story tile (tap → `/story/[id]`)
-- [DigestSection.tsx](../components/DigestSection.tsx) — feed section header + rail
-- [DigestAIChat.tsx](../components/DigestAIChat.tsx) — chat composer over a digest
-- [SkeletonCard.tsx](../components/SkeletonCard.tsx) — story-card loading state
-- [ActionableTakeaway.tsx](../components/ActionableTakeaway.tsx) — "what to do" block
-- [CrossTopicInsight.tsx](../components/CrossTopicInsight.tsx) — cross-section synthesis block
-- [EmergingSignalCard.tsx](../components/EmergingSignalCard.tsx) — under-the-radar story block
-- [ReactionPicker.tsx](../components/ReactionPicker.tsx) — emoji reaction row
-- [CategoryPill.tsx](../components/CategoryPill.tsx) — topic chip
-
-### Onboarding / settings
-- [TopicSelector.tsx](../components/TopicSelector.tsx) — multi-select topic grid
-- [ToneCard.tsx](../components/ToneCard.tsx) — tone option tile
 
 ### App shell
 - [AppSplashScreen.tsx](../components/AppSplashScreen.tsx) — first-paint splash
 - [LumiAnimation.tsx](../components/LumiAnimation.tsx) — brand loading animation
 - [PageLoadingSpinner.tsx](../components/PageLoadingSpinner.tsx) — inline spinner
 - [ErrorBoundary.tsx](../components/ErrorBoundary.tsx) — top-level React error catch
+- [ReactionPicker.tsx](../components/ReactionPicker.tsx) — emoji reaction row (story detail)
 
 ---
 
-## Hooks — [hooks/](../hooks/)
+## Cross-cutting hooks — [hooks/](../hooks/)
 
-Server-data hooks (TanStack Query). Query keys: `['entity', ...params]`.
+Hooks used across multiple features; feature-scoped hooks live under `features/<name>/hooks/` instead.
 
 | Hook | Purpose |
 |------|---------|
-| [useAuth.ts](../hooks/useAuth.ts) | Supabase session + Stripe entitlement sync |
-| [useStories.ts](../hooks/useStories.ts) | Paginated stories list (RLS-filtered) |
-| [useDigestStories.ts](../hooks/useDigestStories.ts) | Stories grouped by current digest |
-| [useDigests.ts](../hooks/useDigests.ts) | Past digests for archive |
-| [useGenerateDigest.ts](../hooks/useGenerateDigest.ts) | Trigger `generate-digest` edge function |
-| [useInterestScores.ts](../hooks/useInterestScores.ts) | Read `user_interest_scores` |
-| [useTrackInteraction.ts](../hooks/useTrackInteraction.ts) | Write `user_interactions` (taps, dwell, reactions) |
-| [useCredits.ts](../hooks/useCredits.ts) | Free-tier credit balance |
-| [useSubscription.ts](../hooks/useSubscription.ts) | Stripe subscription state |
+| [useAuth.ts](../hooks/useAuth.ts) | Supabase session sync; hydrates preferences/bookmarks/reactions/credits; subscription entitlement check |
 | [useThemeColors.ts](../hooks/useThemeColors.ts) | Resolved palette from tokens |
-| [__tests__/ranking.test.ts](../hooks/__tests__/ranking.test.ts) | Story ranking unit tests |
 
 ---
 
 ## Libraries — [lib/](../lib/)
 
-Cross-cutting modules: clients, stores, parsers.
+Cross-cutting modules: clients, stores, generic data helpers.
 
 | File | Purpose |
 |------|---------|
 | [supabase.ts](../lib/supabase.ts) | Supabase client + `SecureStoreAdapter` (chunks values >1900B) |
-| [store.ts](../lib/store.ts) | Zustand global state (auth, prefs, premium, bookmarks) |
-| [chatStore.ts](../lib/chatStore.ts) | Zustand store for AI chat sessions |
-| [query-client.ts](../lib/query-client.ts) | TanStack Query client config (5min staleTime) |
-| [stream-chat.ts](../lib/stream-chat.ts) | SSE stream parser for chat-digest-config |
-| [digest-config-types.ts](../lib/digest-config-types.ts) | Parser for AI-generated digest config JSON |
-| [userPreferences.ts](../lib/userPreferences.ts) | Pref get/set against `profiles` |
+| [secureStorageAdapter.ts](../lib/secureStorageAdapter.ts) | SecureStore-backed storage adapter (chunked, timeout-guarded) |
+| [config.ts](../lib/config.ts) | Supabase URL/anon key resolution |
+| [store.ts](../lib/store.ts) | Zustand global state (auth, prefs, premium, bookmarks, reactions) |
+| [query-client.ts](../lib/query-client.ts) | TanStack Query client config (5min staleTime, Sentry on error) |
+| [keysetPage.ts](../lib/keysetPage.ts) | Generic keyset-pagination cursor builder (validated, shared by stories/bookmarks/digests) |
 | [auth/googleAuth.ts](../lib/auth/googleAuth.ts) | Google OAuth (expo-auth-session) |
 | [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | Apple Sign-In |
-| [__tests__/](../lib/__tests__/) | Tests for store, credits, userPreferences, digest-config, stream-chat |
+| [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter |
 
 ---
 
@@ -180,24 +216,32 @@ Cross-cutting modules: clients, stores, parsers.
 - [categories.ts](../constants/categories.ts) — topic list + display metadata
 - [tones.ts](../constants/tones.ts) — tone options
 - [theme.ts](../constants/theme.ts) — color tokens (mirrors `tailwind.config.js`)
+- [topics.ts](../constants/topics.ts) — canonical `FREE_TOPIC_CAP` / `PREMIUM_TOPIC_CAP`
+- [channels.ts](../constants/channels.ts) — canonical delivery-channel metadata + UI↔DB enum maps
 
 ## Types — [types/](../types/)
-- [supabase.ts](../types/supabase.ts) — **manual copy** of web app's DB types. Re-copy after schema migration.
+- [supabase.ts](../types/supabase.ts) — **generated** DB types, verified against the live schema 2026-08-11. Never hand-edit; run `npm run gen:types` after any migration (`gen:types:check` diffs without writing, and is the CI drift gate).
 
 ## Scripts — [scripts/](../scripts/)
-- [e2e-digest.mjs](../scripts/e2e-digest.mjs) — end-to-end digest pipeline check
+- [e2e-journey.mjs](../scripts/e2e-journey.mjs) — **full first-run E2E journey** (`npm run e2e`): sign-up → onboarding → digest generation → feed → story detail → chat → auth-boundary probes → session lifecycle. Creates a throwaway account each run and asserts against the live backend through the app's own supabase-js client (RLS included). `--skip-ai` for a no-AI-spend structural run; `--keep` to retain rows.
+- [e2e-digest.mjs](../scripts/e2e-digest.mjs) — narrower digest-pipeline check against an existing account (needs `TEST_PASSWORD`); referenced by RFC-011's acceptance criteria. Overlaps `e2e-journey.mjs` — consolidate when RFC-011 closes.
 - [generate-assets.js](../scripts/generate-assets.js) — produces app icons/splashes
 - [patch-css-interop.js](../scripts/patch-css-interop.js) — postinstall NativeWind patch
+- [patch-supabase-otel.js](../scripts/patch-supabase-otel.js) — postinstall patch neutralizing supabase-js's optional otel dynamic import
+- [probe-auth.mjs](../scripts/probe-auth.mjs) — post-deploy check that money-spending edge functions reject unauthenticated requests (also runs on a schedule, see `.github/workflows/probe-auth.yml`)
+- [probe-functions.mjs](../scripts/probe-functions.mjs) — **full edge-function health sweep** (`npm run probe:functions`): asserts every function in its `EXPECTED` manifest is deployed, boots, and is auth-guarded. Catches the 404 / boot-failure / unguarded-200 classes no other gate sees, since the functions live in the sibling web repo. Add new functions to the manifest in the same change that deploys them.
+- [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode diffs without writing, used by the CI drift-check job
 
 ## Mocks — [__mocks__/](../__mocks__/)
 - [expo-secure-store.ts](../__mocks__/expo-secure-store.ts)
 - [@react-native-async-storage/async-storage.ts](../__mocks__/@react-native-async-storage/async-storage.ts)
 
 ## Config (root)
-- [app.config.ts](../app.config.ts) — Expo dynamic config; reads `EXPO_PUBLIC_*` env
+- [app.config.ts](../app.config.ts) — Expo dynamic config; reads `EXPO_PUBLIC_*` env (RevenueCat keys, Supabase, Sentry, EAS project id)
 - [app.json](../app.json) — Expo static config
 - [babel.config.js](../babel.config.js), [metro.config.js](../metro.config.js), [tailwind.config.js](../tailwind.config.js)
-- [eslint.config.js](../eslint.config.js) (flat), [tsconfig.json](../tsconfig.json) (strict)
+- [eslint.config.js](../eslint.config.js) (flat: expo config + `eslint-plugin-unused-imports` + `no-explicit-any` warn), [tsconfig.json](../tsconfig.json) (strict)
+- [.prettierrc.json](../.prettierrc.json), [.prettierignore](../.prettierignore) — formatting config (`npm run format` / `format:check`); not yet applied repo-wide
 - [global.css](../global.css) — Tailwind base layer
 
 ## .claude — agent assets
@@ -213,6 +257,7 @@ Cross-cutting modules: clients, stores, parsers.
 - [RFCs/](RFCs/) — all 10 RFCs (auth, pagination, chat persistence, security, Stripe, errors, tests, performance)
 - [adr/](adr/) — architecture decision records
 - [security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md](security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md) — red-team audit + production readiness scorecard & go/no-go
+- [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) — 2026-07-03 full engineering audit (17 categories) + the remediation this sitemap reflects
 - [runbooks/pre-launch-playbook.md](runbooks/pre-launch-playbook.md) — execution steps for the 4 remaining launch conditions (RLS, Sentry, Stripe webhook, IAP, beta)
 - [runbooks/MANUAL-LAUNCH-STEPS.md](runbooks/MANUAL-LAUNCH-STEPS.md) — ordered npm/npx manual checklist for the operator (commit, Supabase/Sentry/Stripe/IAP/EAS config, device QA, beta, submit)
 - [session-log.md](session-log.md), [implementation-prompt-template.md](implementation-prompt-template.md)

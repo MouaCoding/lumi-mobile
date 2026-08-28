@@ -5,29 +5,27 @@ import {
   Pressable,
   ScrollView,
   Alert,
-  Linking,
   Switch,
   Platform,
 } from "react-native";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { Bell, Mail, Smartphone, ChevronRight, Check, Clock } from "lucide-react-native";
+import { Bell, ChevronRight, Check, Clock } from "lucide-react-native";
 import { COLORS } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
-import { useSubscription } from "@/hooks/useSubscription";
-import { useCredits } from "@/hooks/useCredits";
+import { useSubscription } from "@/features/billing/hooks/useSubscription";
+import { useCredits } from "@/features/billing/hooks/useCredits";
 import { CATEGORIES } from "@/constants/categories";
 import { TONES } from "@/constants/tones";
-import { persistUserPreferences } from "@/lib/userPreferences";
+import { CHANNELS } from "@/constants/channels";
+import { FREE_TOPIC_CAP, PREMIUM_TOPIC_CAP, topicCapFor } from "@/constants/topics";
+import { useSavePreferences } from "@/features/preferences/hooks/useSavePreferences";
+import { useTimePicker, PRESET_TIMES } from "@/features/preferences/hooks/useTimePicker";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { Paywall } from "@/components/ui/Paywall";
 
-const FREE_TOPIC_CAP = 3;
-const PREMIUM_TOPIC_CAP = 9;
 type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-
-const PRESET_TIMES = ["06:00", "07:00", "08:00", "09:00", "12:00", "18:00", "20:00"];
 
 const DAYS = [
   { id: "monday",    label: "Mon" },
@@ -37,23 +35,6 @@ const DAYS = [
   { id: "friday",    label: "Fri" },
   { id: "saturday",  label: "Sat" },
   { id: "sunday",    label: "Sun" },
-];
-
-function timeStringToDate(time: string): Date {
-  const [h, m] = time.split(":").map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d;
-}
-
-function dateToTimeString(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
-const CHANNELS: { id: string; icon: IconComponent; label: string; description: string }[] = [
-  { id: "push",  icon: Bell,       label: "Push notifications", description: "Alerts on your device" },
-  { id: "email", icon: Mail,       label: "Email digest",       description: "Daily email summary" },
-  { id: "app",   icon: Smartphone, label: "In-app only",        description: "Feed badge & feed" },
 ];
 
 function SectionHeader({ title }: { title: string }) {
@@ -110,67 +91,33 @@ function SettingsRow({
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { userName, userEmail, isPremium, preferences, userId, setPreferences, signOut } = useAppStore();
+  const { userName, userEmail, isPremium, preferences, signOut } = useAppStore();
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
-  const { subscribe, restore, openCustomerPortal, loading: subLoading } = useSubscription();
+  const { purchase, restore, manageSubscription, loading: subLoading } = useSubscription();
   const { data: credits } = useCredits();
+  const { save } = useSavePreferences();
   const [savingChannels, setSavingChannels] = useState(false);
 
   const activeChannels = preferences.channels.length ? preferences.channels : ["push"];
 
-  const topicCap = isPremium ? PREMIUM_TOPIC_CAP : FREE_TOPIC_CAP;
+  const topicCap = topicCapFor(isPremium);
   const [paywallReason, setPaywallReason] = useState<"topic-limit" | "premium-tone" | null>(null);
 
-  const initialTime = preferences.deliveryTime || "08:00";
-  const [deliveryTime, setDeliveryTime] = useState(initialTime);
-  const [pickerDate, setPickerDate] = useState<Date>(timeStringToDate(initialTime));
-  const [pendingTime, setPendingTime] = useState(initialTime);
-  const [showCustom, setShowCustom] = useState(!PRESET_TIMES.includes(initialTime));
-  const [showAndroidPicker, setShowAndroidPicker] = useState(false);
-
-  const applyTime = (time: string) => {
-    setDeliveryTime(time);
-    setPreferences({ deliveryTime: time });
-    if (userId) persistUserPreferences(userId, { ...preferences, deliveryTime: time }).catch(() => {});
-  };
-
-  const selectPresetTime = (t: string) => {
-    setPickerDate(timeStringToDate(t));
-    setPendingTime(t);
-    setShowCustom(false);
-    setShowAndroidPicker(false);
-    applyTime(t);
-  };
-
-  const selectCustom = () => {
-    setPendingTime(deliveryTime);
-    setShowCustom(true);
-    if (Platform.OS === "android") setShowAndroidPicker(true);
-  };
-
-  const handlePickerChange = (_: DateTimePickerEvent, date?: Date) => {
-    if (Platform.OS === "android") {
-      setShowAndroidPicker(false);
-      if (date) {
-        const t = dateToTimeString(date);
-        setPickerDate(date);
-        setPendingTime(t);
-        applyTime(t);
-        setShowCustom(false);
-      }
-    } else {
-      // iOS: buffer only — committed by the Save button
-      if (date) {
-        setPickerDate(date);
-        setPendingTime(dateToTimeString(date));
-      }
-    }
-  };
-
-  const saveCustomTime = () => {
-    applyTime(pendingTime);
-    setShowCustom(false);
-  };
+  const {
+    deliveryTime,
+    pickerDate,
+    pendingTime,
+    showCustom,
+    showAndroidPicker,
+    selectPresetTime,
+    selectCustom,
+    handlePickerChange,
+    saveCustomTime,
+    setShowCustom,
+  } = useTimePicker({
+    initialTime: preferences.deliveryTime || "08:00",
+    onCommit: (time) => save({ deliveryTime: time }),
+  });
 
   const toggleChannel = async (id: string) => {
     const next = activeChannels.includes(id)
@@ -180,18 +127,9 @@ export default function SettingsScreen() {
       Alert.alert("At least one channel required", "Keep at least one delivery channel enabled.");
       return;
     }
-    setPreferences({ channels: next });
     setSavingChannels(true);
-    try {
-      if (userId) {
-        await persistUserPreferences(userId, { ...preferences, channels: next });
-      }
-    } catch {
-      setPreferences({ channels: activeChannels });
-      Alert.alert("Error", "Could not save channel preference.");
-    } finally {
-      setSavingChannels(false);
-    }
+    await save({ channels: next });
+    setSavingChannels(false);
   };
 
   const handleSignOut = () => {
@@ -233,16 +171,15 @@ export default function SettingsScreen() {
     );
   };
 
-  const handleCustomerPortal = async () => {
-    const url = await openCustomerPortal();
-    if (url) Linking.openURL(url);
-    else Alert.alert("Error", "Could not open billing portal.");
-  };
-
   const handleRestore = async () => {
     // restore() surfaces its own success/failure alerts.
     await restore();
   };
+
+  const creditsUsagePct =
+    credits && credits.creditsLimit > 0
+      ? Math.min(100, Math.round((credits.creditsUsed / credits.creditsLimit) * 100))
+      : 0;
 
   return (
     <ScrollView
@@ -271,12 +208,12 @@ export default function SettingsScreen() {
           <SettingsRow
             label="Premium · Active"
             value="Manage"
-            onPress={handleCustomerPortal}
+            onPress={manageSubscription}
           />
         ) : (
           <Pressable
             className="flex-row items-center justify-between px-5 py-4 active:opacity-70"
-            onPress={subscribe}
+            onPress={purchase}
             disabled={subLoading}
           >
             <View>
@@ -319,10 +256,10 @@ export default function SettingsScreen() {
               <View
                 className="h-2 rounded-full"
                 style={{
-                  width: `${Math.min(100, Math.round((credits.creditsUsed / credits.creditsLimit) * 100))}%`,
+                  width: `${creditsUsagePct}%`,
                   backgroundColor: credits.creditsRemaining === 0
                     ? COLORS.destructive
-                    : credits.creditsUsed / credits.creditsLimit > 0.75
+                    : creditsUsagePct > 75
                     ? COLORS.warning
                     : COLORS.primary,
                 }}
@@ -350,17 +287,14 @@ export default function SettingsScreen() {
                   if (active) {
                     const next = preferences.topics.filter((t) => t !== cat.slug);
                     if (next.length === 0) return;
-                    setPreferences({ topics: next });
-                    if (userId) persistUserPreferences(userId, { ...preferences, topics: next }).catch(() => {});
+                    save({ topics: next });
                     return;
                   }
                   if (preferences.topics.length >= topicCap) {
                     if (!isPremium) setPaywallReason("topic-limit");
                     return;
                   }
-                  const next = [...preferences.topics, cat.slug];
-                  setPreferences({ topics: next });
-                  if (userId) persistUserPreferences(userId, { ...preferences, topics: next }).catch(() => {});
+                  save({ topics: [...preferences.topics, cat.slug] });
                 }}
                 className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full border active:opacity-80 ${
                   active
@@ -397,8 +331,7 @@ export default function SettingsScreen() {
                     setPaywallReason("premium-tone");
                     return;
                   }
-                  setPreferences({ tone: tone.key });
-                  if (userId) persistUserPreferences(userId, { ...preferences, tone: tone.key }).catch(() => {});
+                  save({ tone: tone.key });
                 }}
                 className={`flex-row items-center justify-between p-3 rounded-xl border active:opacity-80 ${
                   active
@@ -447,10 +380,7 @@ export default function SettingsScreen() {
             </View>
             <Switch
               value={preferences.dailyDigest}
-              onValueChange={(v) => {
-                setPreferences({ dailyDigest: v });
-                if (userId) persistUserPreferences(userId, { ...preferences, dailyDigest: v }).catch(() => {});
-              }}
+              onValueChange={(v) => { save({ dailyDigest: v }); }}
               trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
               thumbColor={switchThumb}
             />
@@ -556,10 +486,7 @@ export default function SettingsScreen() {
             </View>
             <Switch
               value={preferences.weeklyDeepDive}
-              onValueChange={(v) => {
-                setPreferences({ weeklyDeepDive: v });
-                if (userId) persistUserPreferences(userId, { ...preferences, weeklyDeepDive: v }).catch(() => {});
-              }}
+              onValueChange={(v) => { save({ weeklyDeepDive: v }); }}
               trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
               thumbColor={switchThumb}
             />
@@ -576,10 +503,7 @@ export default function SettingsScreen() {
                   return (
                     <Pressable
                       key={day.id}
-                      onPress={() => {
-                        setPreferences({ weeklyDeepDiveDay: day.id });
-                        if (userId) persistUserPreferences(userId, { ...preferences, weeklyDeepDiveDay: day.id }).catch(() => {});
-                      }}
+                      onPress={() => save({ weeklyDeepDiveDay: day.id })}
                       className={`px-3 py-1.5 rounded-xl border active:opacity-80 ${
                         active
                           ? "bg-primary border-primary"

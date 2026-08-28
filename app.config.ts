@@ -61,14 +61,13 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     typedRoutes: true,
   },
   extra: {
-    stripePublishableKey: process.env.EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY ?? "",
     // Public client credentials. Overridable per build via EXPO_PUBLIC_* so the
     // project can be pointed at staging without a code change; lib/config.ts
     // falls back to the production values when these are unset.
     supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
     supabaseAnonKey: process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
-    // RevenueCat public SDK keys (platform-specific). Client-visible by design,
-    // like the Stripe publishable key. See docs/RFCs/RFC-012-In-App-Purchases.md.
+    // RevenueCat public SDK keys (platform-specific). Client-visible by design —
+    // see docs/RFCs/RFC-012-In-App-Purchases.md.
     revenueCatIosKey: process.env.EXPO_PUBLIC_RC_IOS_KEY,
     revenueCatAndroidKey: process.env.EXPO_PUBLIC_RC_ANDROID_KEY,
     eas: {

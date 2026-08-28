@@ -1,25 +1,17 @@
-import { createContext, useContext, useCallback } from "react";
 import type { PropsWithChildren } from "react";
 import { useRealtimeNotifications } from "../hooks/useRealtimeNotifications";
 import { useNotificationBadges } from "../hooks/useNotificationBadges";
 import { useUnreadNotifications } from "../hooks/useUnreadNotifications";
-import { useNotificationStore } from "../stores/notificationStore";
-import type { AppNotification } from "../types";
 
-interface NotificationContextValue {
-  unreadCount: number;
-}
-
-const NotificationContext = createContext<NotificationContextValue>({
-  unreadCount: 0,
-});
-
-export function useNotificationContext() {
-  return useContext(NotificationContext);
-}
-
+/**
+ * Mounts the notification side-effects (unread count polling, realtime
+ * subscription, badge sync). Previously also exposed a NotificationContext
+ * with just `unreadCount` — redundant with useNotificationStore, which
+ * already holds that value and had no consumers reading it through this
+ * context (docs/ENGINEERING_AUDIT.md §5).
+ */
 export function NotificationProvider({ children }: PropsWithChildren) {
-  const { unreadCount } = useUnreadNotifications();
+  useUnreadNotifications();
 
   // Sets up realtime subscription; passes new notifications to the banner queue
   useRealtimeNotifications();
@@ -27,9 +19,5 @@ export function NotificationProvider({ children }: PropsWithChildren) {
   // Keeps app badge in sync with unread count
   useNotificationBadges();
 
-  return (
-    <NotificationContext.Provider value={{ unreadCount }}>
-      {children}
-    </NotificationContext.Provider>
-  );
+  return <>{children}</>;
 }

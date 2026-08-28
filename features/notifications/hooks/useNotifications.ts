@@ -12,7 +12,6 @@ export const NOTIFICATIONS_QUERY_KEY = "notifications";
 
 export function useNotifications() {
   const { userId } = useAppStore();
-  const { decrementUnread, setUnreadCount } = useNotificationStore();
 
   const query = useInfiniteQuery({
     queryKey: [NOTIFICATIONS_QUERY_KEY, userId],

@@ -67,31 +67,3 @@ export class ErrorBoundary extends React.Component<Props, State> {
     return this.props.children;
   }
 }
-
-/** Lighter fallback for screen-level boundaries — shows inline error with back action. */
-export function ScreenErrorFallback({
-  onRetry,
-  message = "This screen encountered an error.",
-}: {
-  onRetry?: () => void;
-  message?: string;
-}) {
-  return (
-    <View className="flex-1 items-center justify-center p-8 bg-background dark:bg-dark-background">
-      <Text className="text-foreground dark:text-dark-foreground font-semibold mb-2">
-        Oops
-      </Text>
-      <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm text-center mb-4">
-        {message}
-      </Text>
-      {onRetry && (
-        <Pressable
-          className="bg-card dark:bg-dark-card border border-border dark:border-dark-border px-5 py-2 rounded-xl active:opacity-70"
-          onPress={onRetry}
-        >
-          <Text className="text-foreground dark:text-dark-foreground text-sm font-medium">Retry</Text>
-        </Pressable>
-      )}
-    </View>
-  );
-}

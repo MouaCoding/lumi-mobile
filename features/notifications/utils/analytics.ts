@@ -26,6 +26,7 @@ interface EventProperties {
 }
 
 let _captureImpl: ((event: string, properties?: Record<string, unknown>) => void) | null = null;
+let _warnedNotWired = false;
 
 export function initAnalytics(
   captureImpl: (event: string, properties?: Record<string, unknown>) => void,
@@ -34,7 +35,20 @@ export function initAnalytics(
 }
 
 function capture(event: AnalyticsEvent, properties?: EventProperties): void {
-  if (!_captureImpl) return;
+  if (!_captureImpl) {
+    // No analytics backend has been installed — every trackXxx() call in this
+    // file is currently a silent no-op, which reads as "analytics works" when
+    // it doesn't (docs/ENGINEERING_AUDIT.md §4). Warn once in dev so this is
+    // visible rather than invisible; call initAnalytics() (e.g. with PostHog's
+    // capture) to make these events real.
+    if (__DEV__ && !_warnedNotWired) {
+      _warnedNotWired = true;
+      console.warn(
+        "[analytics] initAnalytics() was never called — notification analytics events are being dropped.",
+      );
+    }
+    return;
+  }
   try {
     _captureImpl(event, properties);
   } catch {

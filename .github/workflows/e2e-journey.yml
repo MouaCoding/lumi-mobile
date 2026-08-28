@@ -1,0 +1,56 @@
+name: E2E Journey
+
+# Scheduled first-run journey check (scripts/e2e-journey.mjs). This exists to catch
+# the drift class that broke production in Aug 2026: migrations committed but never
+# applied, and edge functions committed but never deployed. Neither is visible to
+# typecheck, lint, or the unit suite — every one of those gates was green while
+# digest generation was fully broken, because the hand-maintained types asserted a
+# schema that did not exist.
+#
+# The weekly run uses --skip-ai: it still signs up a real account and exercises
+# onboarding, feed, story detail, RLS and the auth boundary, but skips the two
+# generate-digest calls and the chat completion, so it costs no AI credits. Trigger
+# manually with full_run=true to include those.
+#
+# Runs against the production Supabase project using the script's built-in defaults
+# — no secrets required unless overriding via SUPABASE_URL / SUPABASE_ANON_KEY.
+on:
+  schedule:
+    - cron: "43 7 * * 1" # Mondays, off the hour to avoid GH Actions congestion
+  workflow_dispatch:
+    inputs:
+      full_run:
+        description: "Include AI phases (digest generation + chat). Spends AI credits."
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  journey:
+    name: First-run journey against live backend
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Run E2E journey
+        run: |
+          if [ "${{ inputs.full_run }}" = "true" ]; then
+            npm run e2e
+          else
+            npm run e2e -- --skip-ai
+          fi
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+
+# NOTE: every run creates a throwaway auth user (mouacoding+lumi-e2e-<ts>@gmail.com)
+# that the harness cannot delete — removing an auth user needs the service role key,
+# which deliberately is not available here. Purge them periodically from the
+# dashboard, or grant this workflow a service-role secret and extend the script's
+# cleanup phase.

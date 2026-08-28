@@ -16,18 +16,20 @@ import {
   useStory,
   useCitations,
   useSummaryBlocks,
-  useToggleBookmark,
   useAddReaction,
-} from "@/hooks/useStories";
+  useRemoveReaction,
+} from "@/features/digest/hooks/useStoriesInfinite";
+import { useBookmarkToggle, useIsBookmarked } from "@/features/digest/hooks/useBookmarkToggle";
+import { BLOCK_TYPE_STYLES } from "@/features/digest/constants/blockTypes";
 import { useAppStore } from "@/lib/store";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { useTrackInteraction } from "@/hooks/useTrackInteraction";
+import { useTrackInteraction } from "@/features/digest/hooks/useTrackInteraction";
 import { CATEGORIES } from "@/constants/categories";
 import { COLORS } from "@/constants/theme";
 import { SourceBadge } from "@/components/ui/SourceBadge";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { LumiAnimation } from "@/components/LumiAnimation";
-import { ReactionPicker } from "@/components/ReactionPicker";
+import { ReactionPicker, type ReactionType } from "@/components/ReactionPicker";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 
 function ConfidenceBadge({ level }: { level: string }) {
@@ -53,7 +55,10 @@ function ConfidenceBadge({ level }: { level: string }) {
 export default function StoryScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { userId, bookmarks, toggleBookmark, reactions, setReaction } = useAppStore();
+  const userId = useAppStore((s) => s.userId);
+  const activeReaction = useAppStore((s) => (id ? s.reactions[id] : undefined));
+  const setReaction = useAppStore((s) => s.setReaction);
+  const clearReaction = useAppStore((s) => s.clearReaction);
   const { iconPrimary, iconAccent } = useThemeColors();
   const track = useTrackInteraction();
 
@@ -61,23 +66,37 @@ export default function StoryScreen() {
   const { data: citations } = useCitations(id);
   const { data: blocks } = useSummaryBlocks(id);
 
-  const isBookmarked = bookmarks.includes(id ?? "");
-  const toggleBookmarkMutation = useToggleBookmark(userId);
+  const isBookmarked = useIsBookmarked(id ?? "");
+  const { toggle: toggleBookmark } = useBookmarkToggle();
   const addReactionMutation = useAddReaction(userId);
-  const activeReaction = id ? reactions[id] : undefined;
+  const removeReactionMutation = useRemoveReaction(userId);
 
-  const handleReaction = async (type: string) => {
+  const handleReaction = async (type: ReactionType | "") => {
     if (!id) return;
-    const next = type === "" ? "" : type;
-    setReaction(id, next);
+    const previous = activeReaction;
+    const isClearing = type === "";
+
+    // Optimistic update, with rollback on failure (docs/ENGINEERING_AUDIT.md F-2/F-6).
+    if (isClearing) clearReaction(id);
+    else setReaction(id, type);
+
     track({
       storyId: id,
       categorySlug: story?.category_slug ?? undefined,
       interactionType: "reaction",
       metadata: { reaction_type: type },
     });
-    if (next) {
-      await addReactionMutation.mutateAsync({ storyId: id, reactionType: next });
+
+    try {
+      if (isClearing) {
+        await removeReactionMutation.mutateAsync({ storyId: id });
+      } else {
+        await addReactionMutation.mutateAsync({ storyId: id, reactionType: type });
+      }
+    } catch {
+      if (previous === undefined) clearReaction(id);
+      else setReaction(id, previous);
+      Alert.alert("Couldn't save your reaction", "Please check your connection and try again.");
     }
   };
 
@@ -110,13 +129,15 @@ export default function StoryScreen() {
   const handleBookmark = async () => {
     if (!id) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    toggleBookmark(id);
     track({
       storyId: id,
       categorySlug: story?.category_slug ?? undefined,
       interactionType: "bookmark",
     });
-    await toggleBookmarkMutation.mutateAsync({ storyId: id, bookmarked: isBookmarked });
+    const ok = await toggleBookmark(id);
+    if (!ok) {
+      Alert.alert("Couldn't save bookmark", "Please check your connection and try again.");
+    }
   };
 
   const handleOpenSource = async (url: string, sourceName?: string) => {
@@ -142,7 +163,7 @@ export default function StoryScreen() {
 
   const handleShare = async () => {
     if (!story) return;
-    const firstCitation = citations?.[0] as any;
+    const firstCitation = citations?.[0];
     track({
       storyId: id,
       categorySlug: story.category_slug ?? undefined,
@@ -210,8 +231,8 @@ export default function StoryScreen() {
               <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground font-medium">{categoryMeta.name}</Text>
             </View>
           )}
-          {(story as any).confidence_level && (
-            <ConfidenceBadge level={(story as any).confidence_level} />
+          {story.confidence_level && (
+            <ConfidenceBadge level={story.confidence_level} />
           )}
         </View>
 
@@ -228,12 +249,12 @@ export default function StoryScreen() {
                   year: "numeric",
                 })
               : ""}
-            {(story as any).read_time_minutes ? ` · ${(story as any).read_time_minutes} min read` : ""}
+            {story.read_time_minutes ? ` · ${story.read_time_minutes} min read` : ""}
           </Text>
-          {citations && (citations as any[])[0]?.source_url && (
+          {citations && citations[0]?.source_url && (
             <Pressable
               onPress={() => {
-                const c = (citations as any[])[0];
+                const c = citations[0];
                 handleOpenSource(c.source_url, c.source_name);
               }}
               className="flex-row items-center gap-1 active:opacity-70"
@@ -251,20 +272,20 @@ export default function StoryScreen() {
 
         {/* Why it matters — surfaced immediately after the summary so the
             personalized hook is the second thing the reader sees. */}
-        {(story as any).why_it_matters && (
+        {story.why_it_matters && (
           <View className="bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4 mb-6">
             <Text className="text-primary dark:text-teal-lighter font-semibold mb-2">Why it matters</Text>
             <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
-              {(story as any).why_it_matters}
+              {story.why_it_matters}
             </Text>
           </View>
         )}
 
         {/* Bullet summary — DB field is bullet_summary (string[]) */}
-        {(story as any).bullet_summary && Array.isArray((story as any).bullet_summary) && (story as any).bullet_summary.length > 0 && (
+        {story.bullet_summary && Array.isArray(story.bullet_summary) && story.bullet_summary.length > 0 && (
           <View className="bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl p-4 mb-6">
             <Text className="text-foreground dark:text-dark-foreground font-semibold mb-3">Key points</Text>
-            {((story as any).bullet_summary as string[]).map((b, i) => (
+            {(story.bullet_summary as string[]).map((b, i) => (
               <View key={i} className="flex-row gap-2 mb-2">
                 <Text className="text-accent mt-0.5">•</Text>
                 <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed flex-1">{b}</Text>
@@ -274,48 +295,18 @@ export default function StoryScreen() {
         )}
 
         {/* Summary blocks */}
-        {blocks && (blocks as any[]).length > 0 && (
+        {blocks && blocks.length > 0 && (
           <View className="mb-6 gap-4">
-            {(blocks as any[]).map((block) => (
-              <View key={block.id}>
-                {block.block_type === "fact" && (
-                  <View className="bg-blue-50 dark:bg-blue-950/40 border border-blue-100 dark:border-blue-900 rounded-2xl p-4">
-                    <Text className="text-blue-800 dark:text-blue-300 font-semibold mb-1 text-xs uppercase tracking-wider">
-                      Fact
-                    </Text>
-                    <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
-                  </View>
-                )}
-                {block.block_type === "interpretation" && (
-                  <View className="bg-purple-50 dark:bg-purple-950/40 border border-purple-100 dark:border-purple-900 rounded-2xl p-4">
-                    <Text className="text-purple-800 dark:text-purple-300 font-semibold mb-1 text-xs uppercase tracking-wider">
-                      Analysis
-                    </Text>
-                    <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
-                  </View>
-                )}
-                {block.block_type === "synthesis" && (
-                  <View className="bg-green-50 dark:bg-green-950/40 border border-green-100 dark:border-green-900 rounded-2xl p-4">
-                    <Text className="text-green-800 dark:text-green-300 font-semibold mb-1 text-xs uppercase tracking-wider">
-                      Synthesis
-                    </Text>
-                    <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
-                  </View>
-                )}
-                {block.block_type === "deep_dive" && (
-                  <View>
-                    <Text className="text-foreground dark:text-dark-foreground font-semibold mb-2">Deep dive</Text>
-                    <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
-                  </View>
-                )}
-                {block.block_type === "opposing_views" && (
-                  <View className="bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl p-4">
-                    <Text className="text-foreground dark:text-dark-foreground font-semibold mb-2">Other perspectives</Text>
-                    <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
-                  </View>
-                )}
-              </View>
-            ))}
+            {blocks.map((block) => {
+              const style = BLOCK_TYPE_STYLES[block.block_type];
+              if (!style) return null;
+              return (
+                <View key={block.id} className={style.containerClassName}>
+                  <Text className={style.labelClassName}>{style.label}</Text>
+                  <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">{block.content}</Text>
+                </View>
+              );
+            })}
           </View>
         )}
 
@@ -329,11 +320,11 @@ export default function StoryScreen() {
         </View>
 
         {/* Citations */}
-        {citations && (citations as any[]).length > 0 && (
+        {citations && citations.length > 0 && (
           <View>
             <Text className="text-foreground dark:text-dark-foreground font-semibold mb-3">Sources</Text>
             <View className="gap-2">
-              {(citations as any[]).map((c) => (
+              {citations.map((c) => (
                 <Pressable
                   key={c.id}
                   className="flex-row items-center gap-3 bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-xl p-3 active:opacity-70"

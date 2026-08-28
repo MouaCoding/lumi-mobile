@@ -2,6 +2,7 @@ import {
   parseDeepLinkUrl,
   resolveNotificationTarget,
   isSafeId,
+  getDeepLinkUrl,
 } from "../utils/deepLinking";
 import type { AppNotification } from "../types";
 
@@ -119,5 +120,27 @@ describe("resolveNotificationTarget", () => {
     const target = resolveNotificationTarget(n);
     // Must NOT route to /story/[id] with the poisoned id.
     expect(target?.pathname).toBe("/(tabs)/");
+  });
+});
+
+describe("getDeepLinkUrl", () => {
+  it("returns digest URL when digestId present", () => {
+    const url = getDeepLinkUrl({ digestId: "abc" }, "daily_digest_ready");
+    expect(url).toBe("lumi://digest/abc");
+  });
+
+  it("returns story URL when storyId present", () => {
+    const url = getDeepLinkUrl({ storyId: "xyz" }, "trending_story");
+    expect(url).toBe("lumi://story/xyz");
+  });
+
+  it("returns premium URL for subscription types", () => {
+    const url = getDeepLinkUrl({}, "premium_trial_ending");
+    expect(url).toBe("lumi://premium");
+  });
+
+  it("returns null for unknown type with no data", () => {
+    const url = getDeepLinkUrl({}, "digest_streak");
+    expect(url).toBeNull();
   });
 });

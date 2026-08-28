@@ -2,15 +2,16 @@ import { View, Text, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft, Sparkles, TrendingUp, Link2, Zap, FileText } from "lucide-react-native";
-import { useDigest } from "@/hooks/useDigests";
-import { useDigestStories } from "@/hooks/useDigestStories";
+import { useDigest } from "@/features/digest/hooks/useDigests";
+import { useDigestStories } from "@/features/digest/hooks/useDigestStories";
 import { CATEGORIES } from "@/constants/categories";
 import { useThemeColors } from "@/hooks/useThemeColors";
-import { StoryCard } from "@/components/StoryCard";
-import { DigestSection } from "@/components/DigestSection";
-import { EmergingSignalCard } from "@/components/EmergingSignalCard";
-import { CrossTopicInsight } from "@/components/CrossTopicInsight";
-import { ActionableTakeaway } from "@/components/ActionableTakeaway";
+import { StoryCard } from "@/features/digest/components/StoryCard";
+import { DigestSection } from "@/features/digest/components/DigestSection";
+import { EmergingSignalCard } from "@/features/digest/components/EmergingSignalCard";
+import { CrossTopicInsight } from "@/features/digest/components/CrossTopicInsight";
+import { ActionableTakeaway } from "@/features/digest/components/ActionableTakeaway";
+import { parseEmergingSignals, parseTakeaways } from "@/features/digest/types/digestJson";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -30,18 +31,18 @@ export default function DigestDetailScreen() {
   const { data: digest, isLoading } = useDigest(id);
   const { data: stories, isLoading: storiesLoading } = useDigestStories(id);
 
-  const cat = CATEGORIES.find((c) => c.slug === (digest as any)?.category_slug);
-  const isWeekly = (digest as any)?.digest_type === "weekly";
-  const dateLabel = (digest as any)?.digest_date
-    ? new Date((digest as any).digest_date + "T00:00:00").toLocaleDateString("en-US", {
+  const cat = CATEGORIES.find((c) => c.slug === digest?.category_slug);
+  const isWeekly = digest?.digest_type === "weekly";
+  const dateLabel = digest?.digest_date
+    ? new Date(digest.digest_date + "T00:00:00").toLocaleDateString("en-US", {
         weekday: "long", month: "long", day: "numeric",
       })
     : null;
 
-  const emergingSignals: any[] = (digest as any)?.emerging_signals ?? [];
-  const crossTopic: string | null = (digest as any)?.cross_topic_insights ?? null;
-  const takeaways: { label: string; text: string }[] = (digest as any)?.actionable_takeaways ?? [];
-  const storyList = (stories ?? []) as any[];
+  const emergingSignals = parseEmergingSignals(digest?.emerging_signals);
+  const crossTopic: string | null = digest?.cross_topic_insights ?? null;
+  const takeaways = parseTakeaways(digest?.actionable_takeaways);
+  const storyList = stories ?? [];
 
   if (isLoading) {
     return (
@@ -96,18 +97,18 @@ export default function DigestDetailScreen() {
             {dateLabel && (
               <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">{dateLabel}</Text>
             )}
-            {(digest as any).title && (
+            {digest.title && (
               <Text className="text-3xl font-display text-primary dark:text-dark-foreground mt-1 leading-tight">
-                {(digest as any).title}
+                {digest.title}
               </Text>
             )}
           </View>
 
           {/* Today's Signal (top summary) */}
-          {(digest as any).top_summary && (
+          {digest.top_summary && (
             <View className="mx-5 mb-4 bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4">
               <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
-                {(digest as any).top_summary}
+                {digest.top_summary}
               </Text>
             </View>
           )}
@@ -145,7 +146,7 @@ export default function DigestDetailScreen() {
                 icon={TrendingUp}
                 description="Early-stage developments worth watching before they go mainstream."
               />
-              {emergingSignals.map((signal: any, i: number) => (
+              {emergingSignals.map((signal, i) => (
                 <EmergingSignalCard key={`signal-${i}`} signal={signal} isStory={false} />
               ))}
             </>

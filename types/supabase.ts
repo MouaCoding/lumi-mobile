@@ -307,15 +307,7 @@ export type Database = {
           platform?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "device_tokens_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       digest_configs: {
         Row: {
@@ -416,8 +408,11 @@ export type Database = {
           digest_date: string
           digest_type: Database["public"]["Enums"]["digest_type"]
           emerging_signals: Json | null
+          fun_fact: string | null
+          fun_fact_source_url: string | null
           generation_model: string | null
           generation_prompt_version: string | null
+          hook_text: string | null
           id: string
           published_at: string | null
           title: string
@@ -432,8 +427,11 @@ export type Database = {
           digest_date?: string
           digest_type?: Database["public"]["Enums"]["digest_type"]
           emerging_signals?: Json | null
+          fun_fact?: string | null
+          fun_fact_source_url?: string | null
           generation_model?: string | null
           generation_prompt_version?: string | null
+          hook_text?: string | null
           id?: string
           published_at?: string | null
           title: string
@@ -448,8 +446,11 @@ export type Database = {
           digest_date?: string
           digest_type?: Database["public"]["Enums"]["digest_type"]
           emerging_signals?: Json | null
+          fun_fact?: string | null
+          fun_fact_source_url?: string | null
           generation_model?: string | null
           generation_prompt_version?: string | null
+          hook_text?: string | null
           id?: string
           published_at?: string | null
           title?: string
@@ -465,6 +466,7 @@ export type Database = {
           current_period_end: string | null
           current_period_start: string | null
           id: string
+          provider: string
           stripe_customer_id: string | null
           stripe_subscription_id: string | null
           tier: Database["public"]["Enums"]["subscription_tier"]
@@ -477,6 +479,7 @@ export type Database = {
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          provider?: string
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           tier?: Database["public"]["Enums"]["subscription_tier"]
@@ -489,6 +492,7 @@ export type Database = {
           current_period_end?: string | null
           current_period_start?: string | null
           id?: string
+          provider?: string
           stripe_customer_id?: string | null
           stripe_subscription_id?: string | null
           tier?: Database["public"]["Enums"]["subscription_tier"]
@@ -762,15 +766,7 @@ export type Database = {
           user_id?: string
           weekend_mute?: boolean
         }
-        Relationships: [
-          {
-            foreignKeyName: "notification_preferences_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: true
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       notifications: {
         Row: {
@@ -812,15 +808,7 @@ export type Database = {
           type?: string
           user_id?: string
         }
-        Relationships: [
-          {
-            foreignKeyName: "notifications_user_id_fkey"
-            columns: ["user_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       profiles: {
         Row: {
@@ -1038,6 +1026,7 @@ export type Database = {
           bullet_summary: string[] | null
           category_slug: Database["public"]["Enums"]["category_slug"]
           confidence_level: Database["public"]["Enums"]["confidence_level"]
+          content_type: string
           created_at: string
           id: string
           image_url: string | null
@@ -1059,6 +1048,7 @@ export type Database = {
           bullet_summary?: string[] | null
           category_slug: Database["public"]["Enums"]["category_slug"]
           confidence_level?: Database["public"]["Enums"]["confidence_level"]
+          content_type?: string
           created_at?: string
           id?: string
           image_url?: string | null
@@ -1080,6 +1070,7 @@ export type Database = {
           bullet_summary?: string[] | null
           category_slug?: Database["public"]["Enums"]["category_slug"]
           confidence_level?: Database["public"]["Enums"]["confidence_level"]
+          content_type?: string
           created_at?: string
           id?: string
           image_url?: string | null
@@ -1205,31 +1196,96 @@ export type Database = {
       }
       user_credits: {
         Row: {
-          id: string
-          user_id: string
-          credits_used: number
-          credits_limit: number
-          reset_at: string
           created_at: string
+          credits_limit: number
+          credits_used: number
+          id: string
+          reset_at: string
           updated_at: string
+          user_id: string
         }
         Insert: {
-          id?: string
-          user_id: string
-          credits_used?: number
-          credits_limit?: number
-          reset_at?: string
           created_at?: string
+          credits_limit?: number
+          credits_used?: number
+          id?: string
+          reset_at?: string
           updated_at?: string
+          user_id: string
         }
         Update: {
-          id?: string
-          user_id?: string
-          credits_used?: number
-          credits_limit?: number
-          reset_at?: string
           created_at?: string
+          credits_limit?: number
+          credits_used?: number
+          id?: string
+          reset_at?: string
           updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
+      user_interactions: {
+        Row: {
+          category_slug: string | null
+          created_at: string | null
+          id: string
+          interaction_type: string
+          metadata: Json | null
+          story_id: string | null
+          user_id: string
+        }
+        Insert: {
+          category_slug?: string | null
+          created_at?: string | null
+          id?: string
+          interaction_type: string
+          metadata?: Json | null
+          story_id?: string | null
+          user_id: string
+        }
+        Update: {
+          category_slug?: string | null
+          created_at?: string | null
+          id?: string
+          interaction_type?: string
+          metadata?: Json | null
+          story_id?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "user_interactions_story_id_fkey"
+            columns: ["story_id"]
+            isOneToOne: false
+            referencedRelation: "stories"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      user_interest_scores: {
+        Row: {
+          affinity_score: number | null
+          category_slug: string
+          engagement_count: number | null
+          id: string
+          last_computed_at: string | null
+          user_id: string
+        }
+        Insert: {
+          affinity_score?: number | null
+          category_slug: string
+          engagement_count?: number | null
+          id?: string
+          last_computed_at?: string | null
+          user_id: string
+        }
+        Update: {
+          affinity_score?: number | null
+          category_slug?: string
+          engagement_count?: number | null
+          id?: string
+          last_computed_at?: string | null
+          user_id?: string
         }
         Relationships: []
       }
@@ -1239,6 +1295,7 @@ export type Database = {
           daily_digest: boolean
           delivery_channels: Database["public"]["Enums"]["delivery_channel"][]
           delivery_time: string
+          digest_style: string
           id: string
           selected_tone: Database["public"]["Enums"]["tone_key"]
           selected_topics: Database["public"]["Enums"]["category_slug"][]
@@ -1253,6 +1310,7 @@ export type Database = {
           daily_digest?: boolean
           delivery_channels?: Database["public"]["Enums"]["delivery_channel"][]
           delivery_time?: string
+          digest_style?: string
           id?: string
           selected_tone?: Database["public"]["Enums"]["tone_key"]
           selected_topics?: Database["public"]["Enums"]["category_slug"][]
@@ -1267,6 +1325,7 @@ export type Database = {
           daily_digest?: boolean
           delivery_channels?: Database["public"]["Enums"]["delivery_channel"][]
           delivery_time?: string
+          digest_style?: string
           id?: string
           selected_tone?: Database["public"]["Enums"]["tone_key"]
           selected_topics?: Database["public"]["Enums"]["category_slug"][]
@@ -1304,6 +1363,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cleanup_old_notifications: { Args: never; Returns: undefined }
+      cleanup_stale_device_tokens: { Args: never; Returns: undefined }
       complete_onboarding: {
         Args: {
           _channels: Database["public"]["Enums"]["delivery_channel"][]

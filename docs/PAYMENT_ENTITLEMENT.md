@@ -26,9 +26,9 @@ Maps each capability to the tier required and the enforcement point. **If a row 
 
 | Capability | Free | Premium | Client enforcement | Server enforcement |
 |---|---|---|---|---|
-| Topic count cap (max selected categories) | **3** | **9** | [components/TopicSelector.tsx:33](../components/TopicSelector.tsx#L33) (onboarding + `app/settings/topics.tsx`) | RLS / `user_preferences` trigger — **MISSING** (see §7) |
-| Topic selection in main Settings tab pills | 3 | 9 | [app/(tabs)/settings.tsx:319](../app/(tabs)/settings.tsx#L319) — **MISSING cap** (see §7) | Same as above |
-| Premium tones (Analytical, Optimistic, Direct) | locked | unlocked | [components/ToneCard.tsx:18](../components/ToneCard.tsx#L18) and [app/(tabs)/settings.tsx:362](../app/(tabs)/settings.tsx#L362) | `generate-digest` should refuse premium tone for Free — **MISSING** (see §7) |
+| Topic count cap (max selected categories) | **3** | **9** | Single source of truth as of 2026-07: [constants/topics.ts](../constants/topics.ts) (`FREE_TOPIC_CAP`/`PREMIUM_TOPIC_CAP`/`topicCapFor`), consumed by both [features/preferences/components/TopicSelector.tsx](../features/preferences/components/TopicSelector.tsx) (onboarding) and [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) (settings hub). The orphaned `app/settings/topics.tsx` screen (which had its own, drifted, unbounded cap) was deleted. | RLS / `user_preferences` trigger — **MISSING** (see §7) |
+| Topic selection in main Settings tab pills | 3 | 9 | [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) — enforced via `constants/topics.ts` (same cap as onboarding) | Same as above |
+| Premium tones (Analytical, Optimistic, Direct) | locked | unlocked | [features/preferences/components/ToneCard.tsx](../features/preferences/components/ToneCard.tsx) and [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) — both route through `<Paywall reason="premium-tone" />` | `generate-digest` should refuse premium tone for Free — **MISSING** (see §7) |
 | Daily digest | ✓ | ✓ | n/a | n/a |
 | Multiple delivery times per day | 1 | many | Schedule editor — **NOT BUILT** (single `deliveryTime` field in `UserPreferences`) | — |
 | Weekly deep dive | per PRD Open Q #3 (assume Premium-gated until decided) | ✓ | **NOT ENFORCED** — currently a free toggle in onboarding/settings | `generate-digest` should refuse weekly job for Free tier |
@@ -72,46 +72,47 @@ Stripe (subscription status)
 
 ## 4. Purchase flow
 
-### 4.1 Today — Stripe PaymentSheet (web reuse)
+### 4.1 Today — RevenueCat native IAP
+
+Stripe PaymentSheet was removed from mobile in 2026-07 (App Store / Play Store require native IAP for digital subscriptions consumed in-app — see §4.3 below, now resolved). RevenueCat is the only mobile purchase path; the web app's Stripe checkout is a separate, unrelated billing surface that continues to write to the same `entitlements` table.
 
 ```
 User taps Upgrade (settings tab or Paywall modal)
    │
    ▼
-hooks/useSubscription.ts → supabase.functions.invoke('create-checkout', { mode: 'payment_sheet' })
+features/billing/hooks/useSubscription.ts → purchase()
    │
    ▼
-Edge fn returns { clientSecret, ephemeralKey, customerId }
+features/billing/lib/revenuecat.ts → Purchases.getOfferings() → purchasePackage()
+   │
+   ▼  (on success — RevenueCat-validated locally)
+useSubscription.ts → setPremium(result.premium) + bust TTL
    │
    ▼
-@stripe/stripe-react-native PaymentSheet.initPaymentSheet → presentPaymentSheet
-   │
-   ▼  (on success)
-hooks/useSubscription.ts → check-subscription → setPremium(true) + bust TTL
-   │
-   ▼
-Stripe → stripe-webhook (RFC-007) → entitlements upsert (real-time, server-truth)
+RevenueCat → revenuecat-webhook → entitlements upsert (real-time, server-truth)
 ```
 
-Reference: [hooks/useSubscription.ts:22](../hooks/useSubscription.ts#L22), [architecture.md §10](architecture.md).
+Reference: [features/billing/hooks/useSubscription.ts](../features/billing/hooks/useSubscription.ts), [features/billing/lib/revenuecat.ts](../features/billing/lib/revenuecat.ts), [RFC-012](RFCs/RFC-012-In-App-Purchases.md).
+
+Subscription **management** (cancel, change plan, billing history) is entirely OS-owned — `useSubscription().manageSubscription()` deep-links to the App Store / Play Store subscription settings screen. There is no in-app management UI to build, and no Stripe customer portal on mobile.
 
 ### 4.2 Refund / cancel / downgrade
 
-- Webhook (RFC-007) flips `entitlements.tier` to `'free'`.
+- `revenuecat-webhook` flips `entitlements.tier` to `'free'`.
 - Mobile sees the change on the next `check-subscription` call:
   - cold start (`useAuth` sync),
   - background → foreground (TanStack Query refetch),
   - or 5-minute TTL expiry.
-- For an immediate flip, surface a "Restore" or "Refresh" button that bypasses the TTL — **NOT BUILT** today.
+- For an immediate flip, surface a "Restore" or "Refresh" button that bypasses the TTL — **NOT BUILT** today. (`restore()` exists for the App Store "Restore Purchases" requirement, but doesn't force-refresh an already-linked entitlement.)
 
-### 4.3 Open billing question — App Store IAP
+### 4.3 Billing question — App Store IAP — ✅ RESOLVED
 
-[PRD §10.9 Open Billing Question #1](PRD.md#L492). Apple and Google policies require **native IAP** for digital subscriptions consumed in the app. Stripe-only flow likely violates those rules. Two paths:
+[PRD §10.9 Open Billing Question #1](PRD.md#L492) is resolved: RevenueCat native IAP (option A below) was implemented per [RFC-012](RFCs/RFC-012-In-App-Purchases.md) and is now the only mobile purchase path (§4.1). Kept for history:
 
 | Option | Pros | Cons |
 |---|---|---|
-| **(A) Native IAP via `react-native-iap` or `expo-in-app-purchases`** | Compliant. Familiar UX. | Two billing systems to reconcile; entitlements table must accept IAP receipts via a new webhook. |
-| **(B) Reader app / link-out (Apple's "External Link Account Entitlement")** | Single billing system. | Restricted approval, limited categories, friction-y UX. |
+| **(A) Native IAP via RevenueCat** ← **chosen** | Compliant. Familiar UX. | Two billing systems to reconcile (`entitlements.provider` distinguishes them); the web app keeps Stripe separately. |
+| **(B) Reader app / link-out (Apple's "External Link Account Entitlement")** | Single billing system. | Restricted approval, limited categories, friction-y UX. Not pursued. |
 
 **Recommendation:** assume (A) is required for App Store approval. Spec the IAP-receipt-validation edge function as a follow-up RFC before submission.
 
@@ -197,9 +198,9 @@ Each item is something the system advertises but does not actually enforce.
 
 | Gap | Where | Risk | Fix |
 |---|---|---|---|
-| **Settings tab topic pills have no cap** | [app/(tabs)/settings.tsx:319-350](../app/(tabs)/settings.tsx#L319-L350) | Free user can quietly add 9+ topics; the cap is only enforced in onboarding & `/settings/topics`. | Route the pill picker through `TopicSelector` or add the same `isPremium ? 9 : 3` check inline + open `Paywall`. |
-| **No server-side topic-count check** | `user_preferences` writes via [lib/userPreferences.ts](../lib/userPreferences.ts) | A client bypass writes >3 topics for a Free user. | Postgres trigger or RLS policy: reject `selected_topics` length > 3 unless `entitlements.tier = 'premium'`. |
-| **Premium tone gate is `Alert.alert`, not `Paywall`** | [app/(tabs)/settings.tsx:362-365](../app/(tabs)/settings.tsx#L362-L365) | Inconsistent UX; no upgrade CTA path. | Use `<Paywall reason="premium-tone" />` — same as `ToneCard`. |
+| ~~**Settings tab topic pills have no cap**~~ ✅ **RESOLVED (2026-07)** | [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) | — | Both the settings hub and onboarding now import the same `topicCapFor()` from [constants/topics.ts](../constants/topics.ts); the orphaned `/settings/topics` screen (which had a third, unbounded cap) was deleted. |
+| **No server-side topic-count check** | `user_preferences` writes via [features/preferences/lib/userPreferences.ts](../features/preferences/lib/userPreferences.ts) | A client bypass writes >3 topics for a Free user. | Postgres trigger or RLS policy: reject `selected_topics` length > 3 unless `entitlements.tier = 'premium'`. |
+| ~~**Premium tone gate is `Alert.alert`, not `Paywall`**~~ ✅ **Already resolved** | [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) | — | Both `ToneCard` and the settings hub's inline tone picker route through `<Paywall reason="premium-tone" />`. |
 | ~~**No tier check in `generate-digest`**~~ ✅ **RESOLVED (2026-06-04)** | `lumi-news-digest/supabase/functions/generate-digest/index.ts` | — | §5.3 pattern is implemented: weekly + premium tones (`professional`/`witty`/`empathetic`) return HTTP 402 `premium_required` for non-premium, non-service-role callers. |
 | **No archive depth cap** | [hooks/useDigests.ts](../hooks/useDigests.ts) | Free user gets unlimited history; PRD says 30/90 days. | Pass `sinceDays` based on `isPremium`; mirror with an RLS predicate. |
 | **Weekly deep dive is a free toggle** | [app/(onboarding)/schedule.tsx](../app/(onboarding)/schedule.tsx), [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx) | Resolve PRD Open Q #3, then either lock the toggle for Free or delete this row. | Decision needed → implementation. |
@@ -225,11 +226,11 @@ Adds to [RFC-009](RFCs/RFC-009-Unit-Test-Suite.md).
 
 ## 9. Operations
 
-- **Stripe product:** `prod_UHThJAJLrSCjt8`, price $9.99/mo (see [CODEBASE_DEVELOPMENT_BRIEF.md:51](../CODEBASE_DEVELOPMENT_BRIEF.md#L51)).
-- **Annual SKU:** not created yet — PRD §10.9 mentions ~20% annual discount; add as a separate Stripe price and a UI toggle in the Paywall when ready.
-- **Customer portal:** `customer-portal` edge function returns a Stripe-hosted URL; opened via `Linking.openURL` from [app/(tabs)/settings.tsx](../app/(tabs)/settings.tsx).
-- **Refunds / disputes:** handled in the Stripe dashboard; webhook will downgrade automatically.
-- **Manual override:** an admin can `UPDATE entitlements SET tier = 'premium' WHERE user_id = ...` for comped accounts — webhook will not overwrite as long as the corresponding Stripe subscription is `active`.
+- **Stripe product (web only):** `prod_UHThJAJLrSCjt8`, price $9.99/mo (see [CODEBASE_DEVELOPMENT_BRIEF.md:51](../CODEBASE_DEVELOPMENT_BRIEF.md#L51)). Mobile subscribers purchase through the RevenueCat-configured App Store/Play Store product instead.
+- **Annual SKU:** not created yet — PRD §10.9 mentions ~20% annual discount; add as a separate RevenueCat package (mobile) / Stripe price (web) and a UI toggle in the Paywall when ready.
+- **Subscription management (mobile):** no customer portal — `useSubscription().manageSubscription()` deep-links to the OS subscription settings screen (§4.1). The Stripe customer portal remains for web subscribers only.
+- **Refunds / disputes (mobile):** handled via App Store / Play Store; `revenuecat-webhook` downgrades `entitlements` automatically. (Web: Stripe dashboard.)
+- **Manual override:** an admin can `UPDATE entitlements SET tier = 'premium' WHERE user_id = ...` for comped accounts — the relevant webhook (Stripe or RevenueCat, per `entitlements.provider`) will not overwrite as long as the corresponding subscription is `active`.
 
 ---
 
@@ -239,3 +240,4 @@ Adds to [RFC-009](RFCs/RFC-009-Unit-Test-Suite.md).
 |---|---|
 | 2026-05-31 | Initial doc. Captures current state, identifies §7 gaps, lays out the §5 enforcement pattern. |
 | 2026-06-04 | Verified `generate-digest` tier gate is implemented (§7 resolved). `stripe-webhook` exists/coded. IAP path now spec'd in RFC-012 (RevenueCat) with `entitlements.provider` reconciliation; `stripe-webhook` + `revenuecat-webhook` made provider-aware. |
+| 2026-07-03 | Engineering audit remediation: Stripe PaymentSheet fully removed from mobile (RevenueCat is now the only mobile purchase path, §4.3 resolved); topic-cap client enforcement unified via `constants/topics.ts` (§7 "no cap" gap resolved); premium-tone Paywall gap confirmed already resolved. See [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md). |

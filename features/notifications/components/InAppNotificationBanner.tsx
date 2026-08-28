@@ -14,7 +14,7 @@ import * as Haptics from "expo-haptics";
 import { useNotificationStore } from "../stores/notificationStore";
 import { useNotificationNavigation } from "../hooks/useNotificationNavigation";
 import { trackNotificationDismissed } from "../utils/analytics";
-import { getNotificationIcon } from "../types";
+import { getNotificationIcon } from "../utils/notificationIcon";
 import type { AppNotification } from "../types";
 
 const BANNER_TIMEOUT_MS = 4_500;

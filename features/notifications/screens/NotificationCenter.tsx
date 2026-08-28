@@ -19,7 +19,7 @@ import { useNotificationNavigation } from "../hooks/useNotificationNavigation";
 import { NotificationCard } from "../components/NotificationCard";
 import { DigestNotificationCard } from "../components/DigestNotificationCard";
 import { useNotificationStore } from "../stores/notificationStore";
-import { groupNotifications } from "../types";
+import { groupNotifications } from "../utils/grouping";
 import type { AppNotification } from "../types";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
@@ -37,7 +37,6 @@ export function NotificationCenter() {
   const { navigate } = useNotificationNavigation();
 
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const { iconPrimary } = useThemeColors();
 
   async function handleRefresh() {
     setIsRefreshing(true);
@@ -91,7 +90,7 @@ export function NotificationCenter() {
   }
 
   return (
-    <View className="flex-1 bg-background" style={{ paddingTop: insets.top }}>
+    <View className="flex-1 bg-background dark:bg-dark-background" style={{ paddingTop: insets.top }}>
       <Header
         unreadCount={unreadCount}
         onMarkAll={() => markAllRead()}

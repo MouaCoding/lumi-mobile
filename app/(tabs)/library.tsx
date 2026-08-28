@@ -1,9 +1,9 @@
 import { View, Text, FlatList } from "react-native";
 import { Bookmark } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
-import { useBookmarksInfinite } from "@/hooks/useStories";
-import { StoryCard } from "@/components/StoryCard";
-import { SkeletonCard } from "@/components/SkeletonCard";
+import { useBookmarksInfinite } from "@/features/digest/hooks/useStoriesInfinite";
+import { StoryCard } from "@/features/digest/components/StoryCard";
+import { SkeletonCard } from "@/features/digest/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
@@ -46,7 +46,7 @@ export default function LibraryScreen() {
       ) : (
         <FlatList
           data={bookmarks}
-          keyExtractor={(item: any) => item?.id ?? Math.random().toString()}
+          keyExtractor={(item) => item.id}
           renderItem={({ item }) => <StoryCard story={item} variant="compact" />}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6"

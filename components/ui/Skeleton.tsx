@@ -44,6 +44,7 @@ export function Skeleton({
 
   return (
     <Animated.View
+      className={className}
       style={[
         {
           width: width ?? "100%",

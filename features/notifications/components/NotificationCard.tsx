@@ -8,7 +8,7 @@ import Animated, {
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 import type { AppNotification } from "../types";
-import { getNotificationIcon } from "../types";
+import { getNotificationIcon } from "../utils/notificationIcon";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 interface NotificationCardProps {

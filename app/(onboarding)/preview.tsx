@@ -1,11 +1,12 @@
 import { useState, useEffect } from "react";
-import { View, Text, ScrollView } from "react-native";
+import { View, Text, ScrollView, Alert } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Sparkles, FileText } from "lucide-react-native";
+import * as Sentry from "@sentry/react-native";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
-import { normalizeChannels, normalizeTone, normalizeTopics } from "@/lib/userPreferences";
+import { normalizeChannels, normalizeTone, normalizeTopics } from "@/features/preferences/lib/userPreferences";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
@@ -53,8 +54,8 @@ export default function PreviewScreen() {
       const { data: digests } = await supabase
         .from("digests")
         .select("id, top_summary, category_slug")
-        .eq("category_slug", firstTopic as any)
-        .eq("digest_type", "daily" as any)
+        .eq("category_slug", firstTopic)
+        .eq("digest_type", "daily")
         .not("published_at", "is", null)
         .order("digest_date", { ascending: false })
         .limit(1);
@@ -71,7 +72,7 @@ export default function PreviewScreen() {
 
         if (digestStories?.length) {
           const stories = digestStories
-            .map((ds: any) => ds.story)
+            .map((ds) => ds.story)
             .filter(Boolean)
             .flat() as PreviewStory[];
           setPreviewStories(stories);
@@ -95,25 +96,44 @@ export default function PreviewScreen() {
         const dbChannels = normalizeChannels(preferences.channels);
 
         const { error } = await supabase.rpc("complete_onboarding", {
-          _topics: topics as any,
-          _tone: normalizeTone(preferences.tone) as any,
+          _topics: topics,
+          _tone: normalizeTone(preferences.tone),
           _delivery_time: preferences.deliveryTime || "08:00",
-          _channels: dbChannels as any,
+          _channels: dbChannels,
           _daily: preferences.dailyDigest,
           _weekly: preferences.weeklyDeepDive,
           _timezone: tz,
           _digest_config: null,
-        } as any);
+        });
 
         if (error) {
-          await supabase
+          Sentry.captureException(error, { extra: { step: "complete_onboarding_rpc" } });
+
+          const { error: fallbackError } = await supabase
             .from("profiles")
             .update({ onboarding_completed: true, onboarding_step: 5 })
             .eq("id", userId);
+
+          if (fallbackError) {
+            // Both paths failed — the DB still thinks onboarding is incomplete.
+            // Surface this rather than silently advancing to a mismatched local
+            // state (docs/ENGINEERING_AUDIT.md §12): the user can retry, and if
+            // they don't, AuthGate correctly routes them back here next launch.
+            Sentry.captureException(fallbackError, { extra: { step: "complete_onboarding_fallback" } });
+            setCompleting(false);
+            Alert.alert(
+              "Couldn't finish setup",
+              "Please check your connection and try again.",
+            );
+            return;
+          }
         }
       }
-    } catch {
-      // Silently complete — user re-syncs later
+    } catch (err) {
+      Sentry.captureException(err, { extra: { step: "complete_onboarding_unexpected" } });
+      setCompleting(false);
+      Alert.alert("Couldn't finish setup", "Please check your connection and try again.");
+      return;
     }
 
     setOnboardingComplete(true);

@@ -239,7 +239,7 @@ Back gesture disabled during onboarding. Completed users cannot re-enter onboard
 ### F019 — Post-Onboarding Preference Editing
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Medium
 
-Settings deep links to `app/settings/topics.tsx`, `tone.tsx`, `schedule.tsx`, `notifications.tsx` for preference updates after onboarding.
+Topics, tone, and schedule are edited inline in the settings hub (`app/(tabs)/settings.tsx`); only notifications has its own deep-linked screen (`app/settings/notifications.tsx`). (The standalone `app/settings/topics.tsx`/`tone.tsx`/`schedule.tsx` screens were removed 2026-07 — they duplicated the hub's inline editors and had drifted.)
 
 ### F020 — Onboarding Persistence / Recovery
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Low

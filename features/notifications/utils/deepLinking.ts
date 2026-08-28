@@ -1,5 +1,5 @@
 import type { Router } from "expo-router";
-import type { AppNotification } from "../types";
+import type { AppNotification, NotificationType } from "../types";
 
 export interface NavigationTarget {
   pathname: string;
@@ -57,13 +57,10 @@ export function resolveNotificationTarget(
   }
 }
 
-export function navigateFromNotification(
-  router: Router,
-  notification: AppNotification,
-): void {
-  const target = resolveNotificationTarget(notification);
-  if (!target) return;
-
+/** Pushes a resolved NavigationTarget, falling back to the tabs root if the
+ * route can't be pushed (e.g. a stale/unsupported pathname). Shared by
+ * navigateFromNotification and navigateToDeepLinkUrl below. */
+export function navigateToTarget(router: Router, target: NavigationTarget): void {
   try {
     if (target.params) {
       router.push({ pathname: target.pathname as never, params: target.params });
@@ -71,10 +68,27 @@ export function navigateFromNotification(
       router.push(target.pathname as never);
     }
   } catch (err) {
-    console.error("navigateFromNotification:", err);
-    // Fallback to tabs root
+    console.error("navigateToTarget:", err);
     router.push("/(tabs)");
   }
+}
+
+export function navigateFromNotification(
+  router: Router,
+  notification: AppNotification,
+): void {
+  const target = resolveNotificationTarget(notification);
+  if (!target) return;
+  navigateToTarget(router, target);
+}
+
+/** Navigates directly from a raw `lumi://` URL — used for deep links opened
+ * from outside the app (a browser, email, QR code, another app), as opposed
+ * to a push-notification tap (which goes through navigateFromNotification). */
+export function navigateToDeepLinkUrl(router: Router, url: string): void {
+  const target = parseDeepLinkUrl(url);
+  if (!target) return;
+  navigateToTarget(router, target);
 }
 
 export function parseDeepLinkUrl(url: string): NavigationTarget | null {
@@ -108,4 +122,16 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
     default:
       return { pathname: "/(tabs)/" };
   }
+}
+
+/** Builds the outbound `lumi://` URL for a notification — the inverse of
+ * parseDeepLinkUrl above. Used for constructing shareable/loggable deep links
+ * from a notification's data/type. */
+export function getDeepLinkUrl(data: Record<string, unknown>, type: NotificationType): string | null {
+  if (data.digestId) return `lumi://digest/${data.digestId}`;
+  if (data.storyId) return `lumi://story/${data.storyId}`;
+  if (data.topicId) return `lumi://topic/${data.topicId}`;
+  if (type.includes("premium")) return "lumi://premium";
+  if (type.includes("notification")) return "lumi://settings/notifications";
+  return null;
 }

@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useAppStore } from "@/lib/store";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
-import { ToneCard } from "@/components/ToneCard";
+import { ToneCard } from "@/features/preferences/components/ToneCard";
 import { LumiAnimation } from "@/components/LumiAnimation";
 
 export default function ToneScreen() {

@@ -10,7 +10,8 @@
       "channel": "development",
       "env": {
         "EAS_BUILD": "true",
-        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_test_replace_me"
+        "EXPO_PUBLIC_RC_IOS_KEY": "appl_replace_me",
+        "EXPO_PUBLIC_RC_ANDROID_KEY": "goog_replace_me"
       }
     },
     "preview": {
@@ -24,7 +25,8 @@
       },
       "env": {
         "EAS_BUILD": "true",
-        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_test_replace_me"
+        "EXPO_PUBLIC_RC_IOS_KEY": "appl_replace_me",
+        "EXPO_PUBLIC_RC_ANDROID_KEY": "goog_replace_me"
       }
     },
     "production": {
@@ -35,7 +37,8 @@
       },
       "env": {
         "EAS_BUILD": "true",
-        "EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY": "pk_live_replace_me",
+        "EXPO_PUBLIC_RC_IOS_KEY": "appl_replace_me_live",
+        "EXPO_PUBLIC_RC_ANDROID_KEY": "goog_replace_me_live",
         "EXPO_PUBLIC_SENTRY_DSN": "https://replace_me.ingest.sentry.io/replace_me"
       }
     }

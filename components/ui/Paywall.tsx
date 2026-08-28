@@ -1,7 +1,7 @@
 import { Modal, View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import { Sparkles, Check } from "lucide-react-native";
-import { SHADOWS } from "@/constants/theme";
+import { COLORS, SHADOWS } from "@/constants/theme";
 import { Button } from "./Button";
 
 type PaywallReason =
@@ -57,7 +57,7 @@ export function Paywall({ visible, reason = "general", onDismiss }: PaywallProps
 
   const handleUpgrade = () => {
     onDismiss();
-    router.push("/(tabs)/settings" as any);
+    router.push("/(tabs)/settings");
   };
 
   return (
@@ -97,7 +97,7 @@ export function Paywall({ visible, reason = "general", onDismiss }: PaywallProps
             {copy.benefits.map((b, i) => (
               <View key={i} className="flex-row items-center gap-3">
                 <View className="w-6 h-6 rounded-full bg-success/10 items-center justify-center">
-                  <Check size={12} color="#3a7a52" />
+                  <Check size={12} color={COLORS.success} />
                 </View>
                 <Text className="text-foreground dark:text-dark-foreground text-sm flex-1">{b}</Text>
               </View>

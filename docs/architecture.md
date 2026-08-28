@@ -15,7 +15,7 @@ Companion documents:
 Lumi Mobile is an Expo / React Native client (no separate native modules beyond Expo's). It consumes:
 
 - **Supabase** (`artjvjteengcypxngkgw`) — Postgres + Auth + RLS + Edge Functions, shared with the parent web app at `../`.
-- **Stripe** — `@stripe/stripe-react-native` PaymentSheet, against the same Stripe product as the web app.
+- **RevenueCat** — native IAP, the only mobile purchase path (App Store / Play require native IAP for digital subscriptions; see [RFC-012](RFCs/RFC-012-In-App-Purchases.md)). Stripe was removed from mobile 2026-07 — the web app's Stripe checkout is a separate billing surface that writes to the same `entitlements` table.
 - **AI** — OpenAI API, mediated by Supabase edge functions (no direct LLM keys in the client). Migration tracked in [RFCs/RFC-011-OpenAI-Migration.md](RFCs/RFC-011-OpenAI-Migration.md).
 
 There is **no server in this repo**. All business logic that isn't a screen lives in edge functions inside the parent web project.
@@ -28,7 +28,7 @@ There is **no server in this repo**. All business logic that isn't a screen live
 
 ```
 app/
-├── _layout.tsx                 # Root: GestureHandler → SafeArea → Query → Stripe providers + AuthGate
+├── _layout.tsx                 # Root: GestureHandler → SafeArea → Query → Notification/Push/RevenueCat providers + AuthGate
 ├── +not-found.tsx
 ├── (auth)/
 │   ├── _layout.tsx
@@ -52,10 +52,8 @@ app/
 ├── notifications/
 │   └── index.tsx               # Notification center entry
 ├── settings/                   # Sub-screens reachable from Settings tab
-│   ├── topics.tsx
-│   ├── tone.tsx
-│   ├── schedule.tsx
-│   └── notifications.tsx
+│   └── notifications.tsx       # (topics/tone/schedule are edited inline in (tabs)/settings.tsx —
+│                                #  the standalone sub-screens were removed 2026-07, see SITEMAP.md)
 └── story/[id].tsx              # Story detail: summary, why-it-matters, reactions, citations
 ```
 
@@ -70,8 +68,8 @@ app/
 1. `GestureHandlerRootView`
 2. `SafeAreaProvider`
 3. `QueryClientProvider` (from [lib/query-client.ts](../lib/query-client.ts))
-4. `MaybeStripeProvider` (no-ops when `EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY` is missing — warns in dev only)
-5. `NotificationProvider` + `PushProvider` (from [features/notifications/providers/](../features/notifications/providers/))
+4. `NotificationProvider` + `PushProvider` (from [features/notifications/providers/](../features/notifications/providers/))
+5. `RevenueCatProvider` (from [features/billing/providers/](../features/billing/providers/)) — configures RevenueCat for the signed-in user; no-ops in Expo Go / when native module isn't installed
 6. `<AuthGate>` — wraps the route tree, watches `useSegments()`, redirects on every segment change
 
 ---
@@ -167,16 +165,19 @@ external: OpenAI API, Stripe, RSS feeds
 
 ---
 
-## 10. Stripe billing
+## 10. Billing (RevenueCat native IAP)
 
-[hooks/useSubscription.ts](../hooks/useSubscription.ts) calls the shared `create-checkout` edge function with `{ mode: "payment_sheet" }`. The function (in `../supabase/functions/create-checkout/`) branches:
+RevenueCat is the only mobile purchase path — Stripe PaymentSheet was removed from mobile in 2026-07 (App Store / Play require native IAP for digital subscriptions; see [PAYMENT_ENTITLEMENT.md §4](PAYMENT_ENTITLEMENT.md), [RFC-012](RFCs/RFC-012-In-App-Purchases.md)).
 
-- **`payment_sheet`** (mobile) — creates a subscription with `payment_behavior: 'default_incomplete'`, returns `clientSecret` (PaymentIntent), `ephemeralKey`, `customerId`, `subscriptionId`.
-- **default** (web) — returns the embedded Checkout Session `clientSecret`.
+[features/billing/hooks/useSubscription.ts](../features/billing/hooks/useSubscription.ts) calls [features/billing/lib/revenuecat.ts](../features/billing/lib/revenuecat.ts), which wraps `react-native-purchases`:
 
-The Stripe key flows via `app.config.ts → extra.stripePublishableKey ← EXPO_PUBLIC_STRIPE_PUBLISHABLE_KEY`. Never hard-coded in source.
+- `purchase()` — fetches offerings, presents the store's native purchase sheet, reflects the RevenueCat-validated entitlement locally.
+- `restore()` — App Store "Restore Purchases" requirement.
+- `manageSubscription()` — deep-links to the OS subscription-management screen; there is no in-app billing portal on mobile.
 
-Webhook handling (real-time entitlement sync) is delivered by RFC-007 — see `docs/RFCs/RFC-007-Stripe-Webhook.md`.
+The RevenueCat keys flow via `app.config.ts → extra.revenueCatIosKey/revenueCatAndroidKey ← EXPO_PUBLIC_RC_IOS_KEY/EXPO_PUBLIC_RC_ANDROID_KEY`. Never hard-coded in source. The native module no-ops in Expo Go and is stubbed out of non-EAS builds in `metro.config.js`.
+
+Webhook handling (real-time entitlement sync) is `revenuecat-webhook` in the parent web project; `entitlements.provider` distinguishes RevenueCat (mobile) from Stripe (web, still delivered by RFC-007 — see `docs/RFCs/RFC-007-Stripe-Webhook.md`) rows in the shared table.
 
 ---
 

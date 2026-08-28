@@ -7,7 +7,9 @@ import { useNotificationStore } from "../stores/notificationStore";
 import type { AppNotification } from "../types";
 import { NOTIFICATIONS_QUERY_KEY } from "./useNotifications";
 import { UNREAD_COUNT_QUERY_KEY } from "./useUnreadNotifications";
+import { useNotificationPreferences } from "./useNotificationPreferences";
 import { trackNotificationReceived } from "../utils/analytics";
+import { isInQuietHours, isWeekend } from "../utils/quietHours";
 import { isRunningInExpoGo, presentLocalNotification } from "../services/pushService";
 
 // Debounce period after network restoration before reconnecting the realtime
@@ -19,10 +21,15 @@ export function useRealtimeNotifications(
 ) {
   const { userId } = useAppStore();
   const { incrementUnread, pushBanner } = useNotificationStore();
+  const { preferences: notificationPrefs } = useNotificationPreferences();
   const queryClient = useQueryClient();
   const channelRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const retryTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Read via ref inside the Realtime callback below so it always sees the
+  // latest preferences without needing to resubscribe the channel on change.
+  const notificationPrefsRef = useRef(notificationPrefs);
+  notificationPrefsRef.current = notificationPrefs;
 
   useEffect(() => {
     if (!userId) return;
@@ -71,21 +78,34 @@ export function useRealtimeNotifications(
             incrementUnread();
             queryClient.invalidateQueries({ queryKey: [UNREAD_COUNT_QUERY_KEY, userId] });
 
-            // Queue in-app banner
-            pushBanner(notification);
-
             // Track analytics
             trackNotificationReceived(notification);
 
-            // Expo Go fallback: remote push tokens are unavailable, so the
-            // server-side Expo Push call cannot reach this device. Mirror the
-            // notification to a local OS notification so the system tray
-            // reflects the same delivery the user would see in production.
-            if (
-              isRunningInExpoGo &&
-              notification.delivery_channels.includes("push")
-            ) {
-              void presentLocalNotification(notification);
+            // Quiet hours + weekend mute suppress interruptive delivery
+            // (in-app banner, and the Expo-Go local-notification mirror
+            // below) — the notification still lands in the inbox and updates
+            // the unread count above, it just doesn't pop up. Both are
+            // configured per-user in notification settings
+            // (docs/ENGINEERING_AUDIT.md §4 — previously unwired).
+            const prefs = notificationPrefsRef.current;
+            const quiet =
+              isInQuietHours(prefs.quiet_hours_start, prefs.quiet_hours_end, prefs.timezone) ||
+              (prefs.weekend_mute && isWeekend());
+
+            if (!quiet) {
+              // Queue in-app banner
+              pushBanner(notification);
+
+              // Expo Go fallback: remote push tokens are unavailable, so the
+              // server-side Expo Push call cannot reach this device. Mirror the
+              // notification to a local OS notification so the system tray
+              // reflects the same delivery the user would see in production.
+              if (
+                isRunningInExpoGo &&
+                notification.delivery_channels.includes("push")
+              ) {
+                void presentLocalNotification(notification);
+              }
             }
 
             // External handler (e.g., provider's foreground banner)

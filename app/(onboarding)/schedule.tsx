@@ -1,26 +1,19 @@
-import { ComponentType, useState } from "react";
+import { useState } from "react";
 import { View, Text, Pressable, Switch, ScrollView, Alert, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Sun, BookOpen, Bell, Mail, Smartphone, Check, Clock } from "lucide-react-native";
-import DateTimePicker, { DateTimePickerEvent } from "@react-native-community/datetimepicker";
+import { Sun, BookOpen, Check, Clock } from "lucide-react-native";
+import DateTimePicker from "@react-native-community/datetimepicker";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { COLORS } from "@/constants/theme";
+import { CHANNELS } from "@/constants/channels";
 import { useThemeColors } from "@/hooks/useThemeColors";
+import { useTimePicker, PRESET_TIMES } from "@/features/preferences/hooks/useTimePicker";
+import { persistUserPreferences } from "@/features/preferences/lib/userPreferences";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
 import { LumiAnimation } from "@/components/LumiAnimation";
-
-type IconComponent = ComponentType<{ size?: number; color?: string }>;
-
-const PRESET_TIMES = ["06:00", "07:00", "08:00", "09:00", "12:00", "18:00", "20:00"];
-
-const CHANNELS: { id: string; icon: IconComponent; label: string; description: string }[] = [
-  { id: "push",  icon: Bell,       label: "Push",   description: "Device notifications" },
-  { id: "email", icon: Mail,       label: "Email",   description: "Daily email digest" },
-  { id: "app",   icon: Smartphone, label: "In-App",  description: "Badge & feed only" },
-];
 
 const DIGEST_TYPES = [
   {
@@ -47,54 +40,33 @@ const DIGEST_TYPES = [
   },
 ];
 
-function timeStringToDate(time: string): Date {
-  const [h, m] = time.split(":").map(Number);
-  const d = new Date();
-  d.setHours(h, m, 0, 0);
-  return d;
-}
-
-function dateToTimeString(date: Date): string {
-  return `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
-}
-
 export default function ScheduleScreen() {
   const router = useRouter();
   const { userId, preferences, setPreferences } = useAppStore();
   const [daily, setDaily] = useState(preferences.dailyDigest);
   const [weekly, setWeekly] = useState(preferences.weeklyDeepDive);
-
-  const initialTime = preferences.deliveryTime || "08:00";
-  const [deliveryTime, setDeliveryTime] = useState(initialTime);
-  const [pickerDate, setPickerDate] = useState<Date>(timeStringToDate(initialTime));
-  const [showCustom, setShowCustom] = useState(!PRESET_TIMES.includes(initialTime));
-  const [showAndroidPicker, setShowAndroidPicker] = useState(false);
-
   const [channels, setChannels] = useState<string[]>(
     preferences.channels.length ? preferences.channels : ["push"]
   );
   const [saving, setSaving] = useState(false);
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
 
-  const selectPresetTime = (t: string) => {
-    setDeliveryTime(t);
-    setPickerDate(timeStringToDate(t));
-    setShowCustom(false);
-    setShowAndroidPicker(false);
-  };
-
-  const selectCustom = () => {
-    setShowCustom(true);
-    if (Platform.OS === "android") setShowAndroidPicker(true);
-  };
-
-  const handlePickerChange = (_: DateTimePickerEvent, date?: Date) => {
-    if (Platform.OS === "android") setShowAndroidPicker(false);
-    if (date) {
-      setPickerDate(date);
-      setDeliveryTime(dateToTimeString(date));
-    }
-  };
+  // deferIosCommit: false — this screen has no picker-local Save button; every
+  // selection (including iOS spinner scrubbing) applies immediately and is
+  // persisted together via the outer Continue button.
+  const {
+    deliveryTime,
+    pickerDate,
+    showCustom,
+    showAndroidPicker,
+    selectPresetTime,
+    selectCustom,
+    handlePickerChange,
+  } = useTimePicker({
+    initialTime: preferences.deliveryTime || "08:00",
+    onCommit: () => {},
+    deferIosCommit: false,
+  });
 
   const toggleChannel = (id: string) =>
     setChannels((prev) =>
@@ -112,21 +84,18 @@ export default function ScheduleScreen() {
     }
     setSaving(true);
     try {
-      const channelMap: Record<string, string> = { app: "in_app", push: "push", email: "email" };
-      const dbChannels = channels.map((c) => channelMap[c] ?? c);
+      const updated = {
+        ...preferences,
+        dailyDigest: daily,
+        weeklyDeepDive: weekly,
+        deliveryTime,
+        channels,
+      };
       if (userId) {
-        await supabase.from("user_preferences").upsert({
-          user_id: userId,
-          selected_topics: preferences.topics as any,
-          selected_tone: preferences.tone as any,
-          daily_digest: daily,
-          weekly_deep_dive: weekly,
-          delivery_time: deliveryTime,
-          delivery_channels: dbChannels as any,
-        });
+        await persistUserPreferences(userId, updated);
         await supabase.from("profiles").update({ onboarding_step: 3 }).eq("id", userId);
       }
-      setPreferences({ dailyDigest: daily, weeklyDeepDive: weekly, deliveryTime, channels });
+      setPreferences(updated);
       router.push("/(onboarding)/notifications");
     } catch {
       Alert.alert("Error", "Could not save preferences. Please try again.");

@@ -1,4 +1,4 @@
-import { useState, useCallback, useEffect, useRef } from "react";
+import { useState, useCallback, useEffect, useMemo, useRef } from "react";
 import {
   View,
   Text,
@@ -7,32 +7,37 @@ import {
   FlatList,
   RefreshControl,
 } from "react-native";
-import { useQuery } from "@tanstack/react-query";
 import { Sparkles, FileText, TrendingUp, Link2, Zap, Wand2 } from "lucide-react-native";
 import { useAppStore } from "@/lib/store";
-import { useStoriesInfinite, useGlobalImportantStories, useRecentlyViewedStoryIds } from "@/hooks/useStories";
-import { useDigests } from "@/hooks/useDigests";
-import { useInterestScores, useRankedStories } from "@/hooks/useInterestScores";
-import { StoryCard } from "@/components/StoryCard";
-import { SkeletonCard } from "@/components/SkeletonCard";
-import { CategoryPill } from "@/components/CategoryPill";
-import { DigestAIChat } from "@/components/DigestAIChat";
-import { DigestSection } from "@/components/DigestSection";
-import { EmergingSignalCard } from "@/components/EmergingSignalCard";
-import { ActionableTakeaway } from "@/components/ActionableTakeaway";
-import { CrossTopicInsight } from "@/components/CrossTopicInsight";
+import { useStoriesInfinite, useGlobalImportantStories, useRecentlyViewedStoryIds } from "@/features/digest/hooks/useStoriesInfinite";
+import { useDigests } from "@/features/digest/hooks/useDigests";
+import { useInterestScores, useRankedStories } from "@/features/digest/hooks/ranking";
+import {
+  FATIGUE_CAP_THRESHOLD,
+  FATIGUE_OVERRIDE_THRESHOLD,
+  GLOBAL_IMPORTANCE_THRESHOLD,
+} from "@/features/digest/constants/ranking";
+import { StoryCard } from "@/features/digest/components/StoryCard";
+import { SkeletonCard } from "@/features/digest/components/SkeletonCard";
+import { CategoryPill } from "@/features/digest/components/CategoryPill";
+import { DigestAIChat } from "@/features/chat/components/DigestAIChat";
+import { DigestSection } from "@/features/digest/components/DigestSection";
+import { EmergingSignalCard } from "@/features/digest/components/EmergingSignalCard";
+import { ActionableTakeaway } from "@/features/digest/components/ActionableTakeaway";
+import { parseEmergingSignals, parseTakeaways } from "@/features/digest/types/digestJson";
+import { CrossTopicInsight } from "@/features/digest/components/CrossTopicInsight";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { CATEGORIES } from "@/constants/categories";
-import { supabase } from "@/lib/supabase";
+import { CATEGORIES, type CategorySlug } from "@/constants/categories";
 import { COLORS } from "@/constants/theme";
-import type { DigestConfig, DigestStyle } from "@/lib/digest-config-types";
-import { useGenerateDigest } from "@/hooks/useGenerateDigest";
-import { normalizeTone, persistUserPreferences } from "@/lib/userPreferences";
-import { BitesToggle } from "@/components/bites/BitesToggle";
-import { BitesDigest } from "@/components/bites/BitesDigest";
+import type { DigestConfig, DigestStyle } from "@/features/digest/types/digestConfig";
+import { useGenerateDigest } from "@/features/digest/hooks/useGenerateDigest";
+import { normalizeTone } from "@/features/preferences/lib/userPreferences";
+import { useSavePreferences } from "@/features/preferences/hooks/useSavePreferences";
+import { BitesToggle } from "@/features/digest/components/bites/BitesToggle";
+import { BitesDigest } from "@/features/digest/components/bites/BitesDigest";
 
 // Categories whose stories increment fatigue (§10)
 const CONFLICT_SLUGS = new Set(["politics", "geopolitics", "public_safety", "crime", "conflict"]);
@@ -45,40 +50,30 @@ function greeting(name?: string) {
 }
 
 function feedSubtitle(fatigue: number): string {
-  if (fatigue >= 0.8) return "Curated for clarity — lighter signal today.";
-  if (fatigue >= 0.6) return "Here's what actually matters today — curated for clarity.";
+  if (fatigue >= FATIGUE_OVERRIDE_THRESHOLD) return "Curated for clarity — lighter signal today.";
+  if (fatigue >= FATIGUE_CAP_THRESHOLD) return "Here's what actually matters today — curated for clarity.";
   return "Your personalized signal digest is ready.";
 }
 
 export default function FeedScreen() {
-  const { preferences, userName, userId, fatigueLevel, incrementFatigue, setFatigueLevel, setPreferences } = useAppStore();
-  const [activeCategory, setActiveCategory] = useState<string | null>(null);
+  const preferences = useAppStore((s) => s.preferences);
+  const userName = useAppStore((s) => s.userName);
+  const userId = useAppStore((s) => s.userId);
+  const fatigueLevel = useAppStore((s) => s.fatigueLevel);
+  const incrementFatigue = useAppStore((s) => s.incrementFatigue);
+  const setFatigueLevel = useAppStore((s) => s.setFatigueLevel);
+  const { save: savePreferences } = useSavePreferences();
+
+  const [activeCategory, setActiveCategory] = useState<CategorySlug | null>(null);
   const [aiChatOpen, setAiChatOpen] = useState(false);
   const [digestConfig, setDigestConfig] = useState<DigestConfig | null>(null);
 
-  // Only round-trip to Supabase if Zustand wasn't hydrated by useAuth — the
-  // common case post-login already has topics in the store.
-  const { data: dbPrefs } = useQuery({
-    queryKey: ["feed_prefs", userId],
-    queryFn: async () => {
-      if (!userId) return null;
-      const { data } = await supabase
-        .from("user_preferences")
-        .select("selected_topics")
-        .eq("user_id", userId)
-        .maybeSingle();
-      return data;
-    },
-    enabled: !!userId && preferences.topics.length === 0,
-    staleTime: 1000 * 60 * 5,
-  });
-
-  const userTopics: string[] =
-    preferences.topics.length
-      ? preferences.topics
-      : dbPrefs?.selected_topics?.length
-      ? dbPrefs.selected_topics
-      : CATEGORIES.map((c) => c.slug);
+  // AuthGate blocks navigation into this screen until useAuth's sync completes
+  // (isProfileSynced), so preferences.topics is already hydrated from the DB
+  // by the time this mounts — no separate Supabase round-trip needed here.
+  const userTopics: CategorySlug[] = preferences.topics.length
+    ? preferences.topics
+    : CATEGORIES.map((c) => c.slug);
 
   const filteredTopics = activeCategory ? [activeCategory] : userTopics;
 
@@ -93,17 +88,20 @@ export default function FeedScreen() {
     isFetchingNextPage,
   } = useStoriesInfinite(filteredTopics);
 
-  const rawStories = infiniteData?.pages.flatMap((page) => page.items) ?? [];
+  const rawStories = useMemo(
+    () => infiniteData?.pages.flatMap((page) => page.items) ?? [],
+    [infiniteData],
+  );
 
   const { data: digests } = useDigests(userTopics, "daily");
-  const { data: globalImportantStories } = useGlobalImportantStories(0.85);
+  const { data: globalImportantStories } = useGlobalImportantStories(GLOBAL_IMPORTANCE_THRESHOLD);
   const { data: seenIds } = useRecentlyViewedStoryIds(userId);
 
   useInterestScores();
 
   const rankedStories = useRankedStories(rawStories, {
     seenIds,
-    globalStories: globalImportantStories as any,
+    globalStories: globalImportantStories,
     fatigueLevel,
   });
 
@@ -127,53 +125,62 @@ export default function FeedScreen() {
     setDigestConfig(config);
   }, []);
 
-  // Switch daily digest style (RFC-013). Optimistic store update, then persist.
+  // Switch daily digest style (RFC-013).
   const handleStyleChange = useCallback(
     (style: DigestStyle) => {
-      setPreferences({ digestStyle: style });
-      if (userId) {
-        persistUserPreferences(userId, {
-          ...useAppStore.getState().preferences,
-          digestStyle: style,
-        }).catch(() => {});
-      }
+      savePreferences({ digestStyle: style });
     },
-    [setPreferences, userId],
+    [savePreferences],
   );
 
-  const userCategories = CATEGORIES.filter((c) => (userTopics as string[]).includes(c.slug));
+  const userCategories = useMemo(
+    () => CATEGORIES.filter((c) => userTopics.includes(c.slug)),
+    [userTopics],
+  );
   const dateLabel = new Date().toLocaleDateString("en-US", {
     weekday: "long", month: "long", day: "numeric",
   });
-  const currentDigest = digests?.[0] as any;
+  const currentDigest = digests?.[0];
 
-  const byDate = [...rankedStories].sort(
-    (a: any, b: any) =>
-      new Date(b.published_at ?? 0).getTime() - new Date(a.published_at ?? 0).getTime()
+  // Stories are already ordered by personalization + importance + fatigue
+  // rebalancing (useRankedStories) — the "Most Relevant" section header means
+  // what it says. A prior version re-sorted this list by published_at right
+  // after, which silently discarded all of that ranking.
+  const mainStories = useMemo(
+    () => rankedStories.filter((s) => (s.story_type ?? "main") === "main"),
+    [rankedStories],
   );
-  const mainStories = byDate.filter((s: any) => (s.story_type ?? "main") === "main");
-  const emergingStories = byDate.filter((s: any) => s.story_type === "emerging");
-  const emergingFromDigest: any[] = currentDigest?.emerging_signals ?? [];
+  const emergingStories = useMemo(
+    () => rankedStories.filter((s) => s.story_type === "emerging"),
+    [rankedStories],
+  );
+  const emergingFromDigest = parseEmergingSignals(currentDigest?.emerging_signals);
   const crossTopicInsight: string | null = currentDigest?.cross_topic_insights ?? null;
-  const takeaways: { label: string; text: string }[] = currentDigest?.actionable_takeaways ?? [];
+  const takeaways = parseTakeaways(currentDigest?.actionable_takeaways);
 
+  const visibleMainIds = useMemo(
+    () => mainStories.slice(0, 6).map((s) => s.id).join(","),
+    [mainStories],
+  );
   const conflictStreakRef = useRef(0);
   useEffect(() => {
     const visible = mainStories.slice(0, 6);
     if (!visible.length) return;
     let streak = 0;
     for (const s of visible) {
-      if (CONFLICT_SLUGS.has((s as any).category_slug ?? "")) streak++;
+      if (CONFLICT_SLUGS.has(s.category_slug ?? "")) streak++;
       else break;
     }
     conflictStreakRef.current = streak;
     if (streak >= FATIGUE_TRIGGER_THRESHOLD) incrementFatigue();
-    const conflictCount = visible.filter((s: any) => CONFLICT_SLUGS.has(s.category_slug ?? "")).length;
+    const conflictCount = visible.filter((s) => CONFLICT_SLUGS.has(s.category_slug ?? "")).length;
     const conflictRatio = conflictCount / Math.max(visible.length, 1);
     if (conflictRatio > 0.5) incrementFatigue();
     if (conflictRatio < 0.2 && fatigueLevel > 0) setFatigueLevel(Math.max(0, fatigueLevel - 0.05));
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [mainStories.slice(0, 6).map((s: any) => s.id).join(",")]);
+    // visibleMainIds is a stable string summarizing which stories are visible;
+    // it's the real dependency (avoids recomputing on every unrelated render).
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [visibleMainIds]);
 
   // RFC-013: Bites is a compact daily view rendered in place of the standard
   // feed. All hooks above run unconditionally before this branch.
@@ -211,7 +218,7 @@ export default function FeedScreen() {
         <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
           {feedSubtitle(fatigueLevel)}
         </Text>
-        {fatigueLevel >= 0.6 && (
+        {fatigueLevel >= FATIGUE_CAP_THRESHOLD && (
           <View className="mt-2 flex-row items-center gap-1.5 self-start bg-accent/10 px-2.5 py-1 rounded-full">
             <Sparkles size={10} color={COLORS.accent} />
             <Text className="text-accent text-[10px] font-semibold uppercase tracking-wider">
@@ -331,7 +338,7 @@ export default function FeedScreen() {
           <DigestSection label="Most Relevant" icon={Sparkles} />
           {/* Featured story (first item — full card) */}
           {mainStories[0] && (
-            <StoryCard story={mainStories[0] as any} variant="featured" userTopics={userTopics} />
+            <StoryCard story={mainStories[0]} variant="featured" userTopics={userTopics} />
           )}
         </>
       )}
@@ -348,19 +355,24 @@ export default function FeedScreen() {
             icon={TrendingUp}
             description="Early-stage developments worth watching before they go mainstream."
           />
-          {emergingFromDigest.map((signal: any, i: number) => (
+          {emergingFromDigest.map((signal, i) => (
             <EmergingSignalCard key={`digest-signal-${i}`} signal={signal} isStory={false} />
           ))}
           {emergingStories.map((story) => (
             <EmergingSignalCard
               key={story.id}
+              // No why_it_matters: STORY_LIST_COLUMNS deliberately omits it as a
+              // heavy detail-only field, so these feed rows never carry it. This
+              // previously read `(story as any).why_it_matters`, which was always
+              // undefined — the cast made tsc accept a column that is not fetched.
+              // Restoring the copy means fetching it for the emerging subset, not
+              // widening the projection for every story in the feed.
               signal={{
                 id: story.id,
                 title: story.title,
                 summary: story.summary ?? "",
-                why_it_matters: (story as any).why_it_matters,
-                category_hint: (story as any).trend_context,
-                confidence_level: (story as any).confidence_level,
+                category_hint: story.trend_context,
+                confidence_level: story.confidence_level,
               }}
               isStory
             />
@@ -424,8 +436,8 @@ export default function FeedScreen() {
     <View className="flex-1 bg-background dark:bg-dark-background">
       <FlatList
         data={remainingStories}
-        keyExtractor={(item: any) => item.id}
-        renderItem={({ item }) => <StoryCard story={item as any} userTopics={userTopics} />}
+        keyExtractor={(item) => item.id}
+        renderItem={({ item }) => <StoryCard story={item} userTopics={userTopics} />}
         ListHeaderComponent={listHeader}
         ListFooterComponent={listFooter}
         showsVerticalScrollIndicator={false}

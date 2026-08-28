@@ -1,8 +1,6 @@
 import { ComponentType } from "react";
 import { View, Text } from "react-native";
 import { Tabs } from "expo-router";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { queryClient } from "@/lib/query-client";
 import { Newspaper, MessageCircle, CalendarDays, BookMarked, SlidersHorizontal } from "lucide-react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TopNavBar } from "@/components/ui/TopNavBar";
@@ -48,7 +46,6 @@ export default function TabLayout() {
   const tabBarHeight = 56 + tabBarBottomPadding;
 
   return (
-    <QueryClientProvider client={queryClient}>
     <View className="flex-1 bg-background dark:bg-dark-background">
       <TopNavBar />
       <Tabs
@@ -112,6 +109,5 @@ export default function TabLayout() {
         />
       </Tabs>
     </View>
-    </QueryClientProvider>
   );
 }

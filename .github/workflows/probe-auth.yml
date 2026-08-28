@@ -1,0 +1,41 @@
+name: Probe Auth
+
+# Scheduled post-deploy verification (docs/ENGINEERING_AUDIT.md §10 / action
+# item #6): confirms money-spending edge functions (chat, summarize,
+# generate-digest) still reject unauthenticated requests. Catches a hardening
+# regression deployed from the parent web repo, which this repo can't see
+# change. Runs against the production Supabase project using scripts/probe-auth.mjs's
+# built-in defaults — no secrets required unless overriding the target via
+# SUPABASE_URL / SUPABASE_ANON_KEY repo variables.
+on:
+  schedule:
+    - cron: "17 8 * * *" # once daily, off the hour to avoid GH Actions congestion
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+
+jobs:
+  probe:
+    name: Probe unauthenticated edge-function access
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run probe:auth
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}
+      # Broader sweep: every function is deployed, boots, and is guarded. Catches
+      # the 404 / boot-failure / unguarded-200 classes that probe:auth's three-
+      # function scope misses — all three of which were live in Aug 2026.
+      # `if: always()` so a probe:auth failure doesn't mask a deployment gap.
+      - if: always()
+        run: npm run probe:functions
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ vars.SUPABASE_ANON_KEY }}

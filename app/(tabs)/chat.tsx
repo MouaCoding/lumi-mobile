@@ -11,8 +11,8 @@ import {
 } from "react-native";
 import { Send, Sparkles, Trash2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
-import { streamChat } from "@/lib/stream-chat";
-import { useChatStore } from "@/lib/chatStore";
+import { useChatStore, type ChatMessage } from "@/features/chat/stores/chatStore";
+import { useStreamingChat } from "@/features/chat/hooks/useStreamingChat";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { COLORS } from "@/constants/theme";
@@ -24,12 +24,36 @@ const WELCOME_CONTENT =
 const WELCOME_ID = "lumi-welcome";
 
 export default function ChatScreen() {
-  const { messages, addMessage, updateLastMessage, clearHistory } = useChatStore();
+  const { messages, addMessage, updateLastMessage, removeLastMessage, clearHistory } = useChatStore();
   const [input, setInput] = useState("");
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const scrollRef = useRef<ScrollView>(null);
   const { iconPrimary, iconMuted, placeholder } = useThemeColors();
+
+  const { send, isStreaming, error, setError } = useStreamingChat<ChatMessage>({
+    messages,
+    getRole: (m) => m.role,
+    getContent: (m) => m.content,
+    getId: (m) => m.id,
+    welcomeId: WELCOME_ID,
+    createUserMessage: (content) => ({
+      id: Date.now().toString(),
+      role: "user",
+      content,
+      timestamp: Date.now(),
+    }),
+    createAssistantPlaceholder: () => ({
+      id: `ai-${Date.now()}`,
+      role: "assistant",
+      content: "",
+      timestamp: Date.now(),
+      isStreaming: true,
+    }),
+    addMessage,
+    updateLastMessage,
+    removeLastMessage,
+    onDelta: () => scrollRef.current?.scrollToEnd({ animated: false }),
+    onStreamDone: () => scrollRef.current?.scrollToEnd({ animated: true }),
+  });
 
   // The welcome message is shown when there are no persisted messages
   const displayMessages =
@@ -37,57 +61,13 @@ export default function ChatScreen() {
       ? [{ id: WELCOME_ID, role: "assistant" as const, content: WELCOME_CONTENT, timestamp: 0 }]
       : messages;
 
-  const handleSend = useCallback(async () => {
+  const handleSend = useCallback(() => {
     const text = input.trim();
     if (!text || isStreaming) return;
-
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-
-    const userMsg = {
-      id: Date.now().toString(),
-      role: "user" as const,
-      content: text,
-      timestamp: Date.now(),
-    };
-    addMessage(userMsg);
     setInput("");
-    setIsStreaming(true);
-    setError(null);
-
-    // Build the message history to send (exclude welcome message, include new user msg)
-    const history = [
-      ...messages.filter((m) => m.id !== WELCOME_ID),
-      userMsg,
-    ].map((m) => ({ role: m.role, content: m.content }));
-
-    // Add placeholder assistant message for streaming
-    const assistantId = `ai-${Date.now()}`;
-    addMessage({ id: assistantId, role: "assistant", content: "", timestamp: Date.now(), isStreaming: true });
-
-    let accumulated = "";
-
-    try {
-      await streamChat({
-        messages: history,
-        onDelta: (chunk) => {
-          accumulated += chunk;
-          updateLastMessage(accumulated, false);
-          scrollRef.current?.scrollToEnd({ animated: false });
-        },
-        onDone: () => {
-          updateLastMessage(accumulated, true);
-          setIsStreaming(false);
-          scrollRef.current?.scrollToEnd({ animated: true });
-        },
-        functionName: "chat",
-      });
-    } catch (e: unknown) {
-      setIsStreaming(false);
-      // Remove the empty assistant placeholder on error
-      updateLastMessage("", true);
-      setError((e instanceof Error ? e.message : null) ?? "Failed to reach Lumi. Please try again.");
-    }
-  }, [input, isStreaming, messages, addMessage, updateLastMessage]);
+    send(text);
+  }, [input, isStreaming, send]);
 
   function handleClearHistory() {
     Alert.alert(

@@ -1,8 +1,9 @@
 import { create } from "zustand";
-import type { DigestStyle } from "@/lib/digest-config-types";
+import type { DigestStyle } from "@/features/digest/types/digestConfig";
+import type { CategorySlug } from "@/constants/categories";
 
 export interface UserPreferences {
-  topics: string[];
+  topics: CategorySlug[];
   tone: string;
   dailyDigest: boolean;
   weeklyDeepDive: boolean;
@@ -52,7 +53,9 @@ interface AppState {
   setPreferences: (p: Partial<UserPreferences>) => void;
   setBookmarks: (ids: string[]) => void;
   toggleBookmark: (storyId: string) => void;
+  setReactions: (reactions: Record<string, string>) => void;
   setReaction: (storyId: string, reaction: string) => void;
+  clearReaction: (storyId: string) => void;
   setPremium: (v: boolean) => void;
   toggleDarkMode: () => void;
   setInterestScores: (scores: Record<string, number>) => void;
@@ -111,10 +114,17 @@ export const useAppStore = create<AppState>((set) => ({
         ? state.bookmarks.filter((id) => id !== storyId)
         : [...state.bookmarks, storyId],
     })),
+  setReactions: (reactions) => set({ reactions }),
   setReaction: (storyId, reaction) =>
     set((state) => ({
       reactions: { ...state.reactions, [storyId]: reaction },
     })),
+  clearReaction: (storyId) =>
+    set((state) => {
+      const next = { ...state.reactions };
+      delete next[storyId];
+      return { reactions: next };
+    }),
   setPremium: (v) => set({ isPremium: v }),
   toggleDarkMode: () => set((state) => ({ isDarkMode: !state.isDarkMode })),
   setInterestScores: (scores) => set({ interestScores: scores }),

@@ -148,6 +148,10 @@ export default function WelcomeScreen() {
             />
           )}
 
+          {/* Colors here are Google's Sign-In branding spec (fixed white button,
+              their "G" blue, fixed dark text) — not Lumi design tokens, and
+              intentionally don't adapt to dark mode since the button itself
+              doesn't. Do not replace with COLORS.*. */}
           <Pressable
             onPress={handleGoogleSignIn}
             disabled={isGoogleLoading || isAppleLoading}
