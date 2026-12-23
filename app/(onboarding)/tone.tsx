@@ -6,24 +6,26 @@ import { useAppStore } from "@/lib/store";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
 import { ToneCard } from "@/features/preferences/components/ToneCard";
+import { useFinishStep } from "@/features/onboarding/hooks/useFinishStep";
+import { ONBOARDING_STEP_COUNT } from "@/features/onboarding/lib/steps";
 import { LumiAnimation } from "@/components/LumiAnimation";
 
 export default function ToneScreen() {
   const router = useRouter();
-  const preferences = useAppStore((s) => s.preferences);
-  const setPreferences = useAppStore((s) => s.setPreferences);
+  const savedTone = useAppStore((s) => s.preferences.tone);
   const isPremium = useAppStore((s) => s.isPremium);
-  const [selected, setSelected] = useState(preferences.tone || "neutral");
+  const finishStep = useFinishStep();
+  const [selected, setSelected] = useState(savedTone || "neutral");
 
   const handleNext = () => {
-    setPreferences({ tone: selected });
+    finishStep({ tone: selected }, 2);
     router.push("/(onboarding)/schedule");
   };
 
   return (
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background">
       <View className="px-6 pt-6">
-        <ProgressBar step={2} totalSteps={5} />
+        <ProgressBar step={2} totalSteps={ONBOARDING_STEP_COUNT} />
       </View>
 
       <ScrollView
@@ -44,27 +46,19 @@ export default function ToneScreen() {
           </Text>
         </View>
 
-        <ToneCard
-          selected={selected}
-          onChange={setSelected}
-          isPremium={isPremium}
-        />
+        <ToneCard selected={selected} onChange={setSelected} isPremium={isPremium} />
       </ScrollView>
 
       <View className="px-6 pb-8 pt-3 border-t border-border dark:border-dark-border bg-background/95 dark:bg-dark-background/95 flex-row gap-3">
         <Button
           label="Back"
-          onPress={() => router.back()}
+          // dismissTo also works when the user resumed here with no history.
+          onPress={() => router.dismissTo("/(onboarding)/topics")}
           variant="secondary"
           fullWidth={false}
           style={{ flex: 1 }}
         />
-        <Button
-          label="Continue"
-          onPress={handleNext}
-          fullWidth={false}
-          style={{ flex: 1 }}
-        />
+        <Button label="Continue" onPress={handleNext} fullWidth={false} style={{ flex: 1 }} />
       </View>
     </SafeAreaView>
   );

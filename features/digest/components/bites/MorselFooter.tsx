@@ -1,4 +1,5 @@
-import { View, Text, Pressable, Alert } from "react-native";
+import { View, Text, Pressable } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import * as WebBrowser from "expo-web-browser";
 import * as Haptics from "expo-haptics";
 import { Lightbulb, ExternalLink } from "lucide-react-native";
@@ -24,7 +25,7 @@ export function MorselFooter({ funFact, sourceUrl }: MorselFooterProps) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await WebBrowser.openBrowserAsync(sourceUrl);
     } catch {
-      Alert.alert("Could not open link");
+      showAlert("Could not open link");
     }
   };
 

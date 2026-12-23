@@ -129,7 +129,7 @@ export function NotificationCenter() {
             <View className="py-4 items-center">
               <ActivityIndicator color={COLORS.primary} size="small" />
             </View>
-          ) : null
+          ) : undefined
         }
         ItemSeparatorComponent={() => <View className="h-px bg-border dark:bg-dark-border mx-4" />}
         stickySectionHeadersEnabled={false}

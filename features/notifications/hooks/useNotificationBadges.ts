@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { AppState, type AppStateStatus } from "react-native";
+import { AppState } from "react-native";
 import { useNotificationStore } from "../stores/notificationStore";
 import { setBadgeCount, clearBadge } from "../services/pushService";
 import { useAppStore } from "@/lib/store";
@@ -7,7 +7,7 @@ import { useAppStore } from "@/lib/store";
 export function useNotificationBadges() {
   const { unreadCount } = useNotificationStore();
   const { isAuthenticated } = useAppStore();
-  const appState = useRef<AppStateStatus>(AppState.currentState);
+  const appState = useRef<string>(AppState.currentState ?? "unknown");
 
   // Sync badge count whenever unread count changes
   useEffect(() => {

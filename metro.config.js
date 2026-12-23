@@ -18,6 +18,16 @@ const config = getSentryExpoConfig(__dirname);
 // before the app can register ("main" has not been registered).
 const isEASBuild = process.env.EAS_BUILD === "true";
 
+// ── Cache per backend ────────────────────────────────────────────────────────
+// On web the app config, including the Supabase URL, is compiled into the bundle,
+// but Metro's cache ignores changes to it. Without this, a production export made
+// after an E2E build would point at the test server, and the other way round.
+config.cacheVersion = [
+  config.cacheVersion,
+  process.env.EXPO_PUBLIC_SUPABASE_URL,
+  process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY,
+].join("|");
+
 const defaultResolveRequest = config.resolver.resolveRequest;
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // ── @opentelemetry stub ───────────────────────────────────────────────────

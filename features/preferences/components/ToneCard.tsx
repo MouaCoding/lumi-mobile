@@ -35,6 +35,8 @@ export function ToneCard({ selected, onChange, isPremium = false }: ToneCardProp
           return (
             <Pressable
               key={tone.key}
+              accessibilityRole="radio"
+              aria-checked={active}
               onPress={() => handleSelect(tone.key, tone)}
               className={`rounded-2xl border p-4 active:opacity-75 ${
                 active

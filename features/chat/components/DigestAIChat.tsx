@@ -1,4 +1,4 @@
-import { useState, useRef, useCallback } from 'react';
+import React, { useState, useRef, useCallback } from 'react';
 import {
   View,
   Text,
@@ -11,8 +11,9 @@ import {
 } from 'react-native';
 import { Sparkles, Send, ChevronUp, ChevronDown } from 'lucide-react-native';
 import { useStreamingChat } from '@/features/chat/hooks/useStreamingChat';
-import { parseDigestConfigFromMessage } from '@/features/digest/types/digestConfig';
-import type { DigestConfig } from '@/features/digest/types/digestConfig';
+import { stripDigestConfig } from '@/features/digest/types/digestConfig';
+import { useApplyDigestConfig } from '@/features/preferences/hooks/useApplyDigestConfig';
+import { submitOnEnter } from '@/lib/submitOnEnter';
 import { COLORS } from '@/constants/theme';
 import { useThemeColors } from '@/hooks/useThemeColors';
 
@@ -25,7 +26,6 @@ interface ChatMessage {
 interface Props {
   isOpen: boolean;
   onToggle: () => void;
-  onConfigExtracted?: (config: DigestConfig) => void;
 }
 
 const INIT_MESSAGE: ChatMessage = {
@@ -35,10 +35,12 @@ const INIT_MESSAGE: ChatMessage = {
     "Hi! I'm Lumi ✦ Tell me what topics, tone, or schedule you'd like for your digest and I'll update your settings automatically.",
 };
 
-export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
+export function DigestAIChat({ isOpen, onToggle }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([INIT_MESSAGE]);
   const [input, setInput] = useState('');
-  const scrollRef = useRef<ScrollView>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const applyDigestConfig = useApplyDigestConfig();
   const { iconPrimary, iconMuted, placeholder } = useThemeColors();
 
   const addMessage = useCallback((m: ChatMessage) => setMessages((prev) => [...prev, m]), []);
@@ -64,8 +66,7 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
     removeLastMessage,
     onDelta: () => scrollRef.current?.scrollToEnd({ animated: false }),
     onStreamDone: (fullText) => {
-      const config = parseDigestConfigFromMessage(fullText);
-      if (config && onConfigExtracted) onConfigExtracted(config);
+      applyDigestConfig(fullText).then(setConfirmation);
       scrollRef.current?.scrollToEnd({ animated: true });
     },
   });
@@ -74,6 +75,7 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
     const text = input.trim();
     if (!text || isStreaming) return;
     setInput('');
+    setConfirmation(null);
     send(text);
   }, [input, isStreaming, send]);
 
@@ -93,7 +95,7 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
       </Pressable>
 
       {isOpen && (
-        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+        <KeyboardAvoidingView behavior={Platform.OS === 'web' ? undefined : 'padding'}>
           {/* Messages */}
           <ScrollView
             ref={scrollRef}
@@ -102,7 +104,7 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
             showsVerticalScrollIndicator={false}
             onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
           >
-            {messages.map((msg) => (
+            {messages.filter((m) => m.content !== '').map((msg) => (
               <View
                 key={msg.id}
                 className={`flex-row ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}
@@ -119,16 +121,21 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
                       msg.role === 'user' ? 'text-primary-foreground' : 'text-foreground dark:text-dark-foreground'
                     }`}
                   >
-                    {msg.content}
+                    {stripDigestConfig(msg.content) || 'All set.'}
                   </Text>
                 </View>
               </View>
             ))}
-            {isStreaming && messages[messages.length - 1]?.role !== 'assistant' && (
+            {isStreaming && !messages[messages.length - 1]?.content && (
               <View className="flex-row items-center gap-2">
                 <ActivityIndicator size="small" color={COLORS.primary} />
                 <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs italic">Lumi is thinking…</Text>
               </View>
+            )}
+            {confirmation && (
+              <Text accessibilityLiveRegion="polite" className="text-accent text-xs font-semibold px-1">
+                {confirmation}
+              </Text>
             )}
             {error && (
               <View className="bg-red-50 dark:bg-red-950/40 rounded-xl px-3 py-2">
@@ -145,14 +152,15 @@ export function DigestAIChat({ isOpen, onToggle, onConfigExtracted }: Props) {
               placeholderTextColor={placeholder}
               value={input}
               onChangeText={setInput}
-              onSubmitEditing={handleSend}
-              returnKeyType="send"
-              editable={!isStreaming}
+              accessibilityLabel="Message Lumi"
+              {...submitOnEnter(handleSend)}
             />
             <Pressable
               className="w-9 h-9 rounded-full bg-primary items-center justify-center active:opacity-70 disabled:opacity-40"
               onPress={handleSend}
               disabled={isStreaming || !input.trim()}
+              accessibilityRole="button"
+              accessibilityLabel="Send"
             >
               <Send size={16} color={COLORS.primaryForeground} />
             </Pressable>

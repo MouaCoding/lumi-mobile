@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import * as Notifications from "expo-notifications";
-import { Linking } from "react-native";
+import { Linking, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import type { PropsWithChildren } from "react";
 import {
@@ -50,12 +50,29 @@ function toAppNotification(content: {
  * (docs/ENGINEERING_AUDIT.md §5/§4) — dropped in favor of plain effects.
  */
 export function PushProvider({ children }: PropsWithChildren) {
-  const { isAuthenticated } = useAppStore();
+  const canRegister = useAppStore(
+    (s) => s.isAuthenticated && s.isProfileSynced && s.hasCompletedOnboarding,
+  );
+  const wantsPush = useAppStore((s) => s.preferences.channels.includes("push"));
   const { setHasPermission, setPermissionChecked } = useNotificationStore();
   const { navigate } = useNotificationNavigation();
   const router = useRouter();
   const responseListenerRef = useRef<Notifications.EventSubscription | null>(null);
   const foregroundListenerRef = useRef<Notifications.EventSubscription | null>(null);
+
+  function handleNotificationResponse(
+    response: Notifications.NotificationResponse,
+  ): void {
+    const { notification } = response;
+    const synthetic = toAppNotification({
+      title: notification.request.content.title,
+      body: notification.request.content.body,
+      data: notification.request.content.data as Record<string, unknown>,
+    });
+
+    trackNotificationOpened(synthetic, "push");
+    navigate(synthetic, "push");
+  }
 
   // Configure handler on mount (must happen before any notification arrives)
   useEffect(() => {
@@ -63,18 +80,22 @@ export function PushProvider({ children }: PropsWithChildren) {
     setupAndroidChannels();
   }, []);
 
-  // Register token when user signs in
+  // Register once the user has finished setup and chosen push there or in
+  // settings, so the permission prompt follows their choice.
   useEffect(() => {
-    if (!isAuthenticated) return;
+    if (Platform.OS === "web" || !canRegister || !wantsPush) return;
 
-    registerForPushNotifications().then((token) => {
+    registerForPushNotifications({ prompt: true }).then((token) => {
       setHasPermission(token !== null);
       setPermissionChecked(true);
     });
-  }, [isAuthenticated]);
+  }, [canRegister, wantsPush, setHasPermission, setPermissionChecked]);
 
   // Handle notification taps (app in background/killed — cold start)
   useEffect(() => {
+    // Browsers have no push here, and some of these calls throw on web.
+    if (Platform.OS === "web") return;
+
     // Handle notification that opened the app from killed state
     Notifications.getLastNotificationResponseAsync().then((response) => {
       if (!response) return;
@@ -126,20 +147,6 @@ export function PushProvider({ children }: PropsWithChildren) {
 
     return () => subscription.remove();
   }, [router]);
-
-  function handleNotificationResponse(
-    response: Notifications.NotificationResponse,
-  ): void {
-    const { notification } = response;
-    const synthetic = toAppNotification({
-      title: notification.request.content.title,
-      body: notification.request.content.body,
-      data: notification.request.content.data as Record<string, unknown>,
-    });
-
-    trackNotificationOpened(synthetic, "push");
-    navigate(synthetic, "push");
-  }
 
   return <>{children}</>;
 }

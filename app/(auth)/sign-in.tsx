@@ -1,73 +1,65 @@
-import { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Alert,
-  KeyboardAvoidingView,
-  ScrollView,
-} from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { View, Text, Pressable, KeyboardAvoidingView, ScrollView, type TextInput } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
+import { authErrorMessage, isValidEmail } from "@/lib/auth/messages";
 import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
+import { FormMessage } from "@/components/ui/FormMessage";
 import { useThemeColors } from "@/hooks/useThemeColors";
+
 export default function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
   const [emailError, setEmailError] = useState("");
+  const [passwordError, setPasswordError] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { iconMuted } = useThemeColors();
 
+  const resetMessages = () => {
+    setPasswordError("");
+    setFormError(null);
+    setNotice(null);
+  };
+
   const handleSignIn = async () => {
-    setEmailError("");
-    if (!email || !password) {
-      setEmailError("Please enter your email and password.");
-      return;
-    }
+    if (loading) return;
+    resetMessages();
+    const nextEmailError = isValidEmail(email) ? "" : "Enter a valid email address.";
+    setEmailError(nextEmailError);
+    if (!password) setPasswordError("Enter your password.");
+    if (nextEmailError || !password) return;
+
     setLoading(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({
-        email: email.trim(),
-        password,
-      });
-      if (error) {
-        setLoading(false);
-        // "Network request failed" means the phone can't reach Supabase.
-        // Surface a more actionable hint instead of the generic fetch error.
-        const isNetworkError = /network request failed|failed to fetch/i.test(
-          error.message,
-        );
-        Alert.alert(
-          "Sign in failed",
-          isNetworkError
-            ? "Could not reach the server. Check that your phone has internet, is not on a restricted WiFi, and is not using a VPN."
-            : error.message,
-        );
-        console.error("[sign-in] supabase error:", error);
-      }
-      // On success keep loading=true; AuthGate will navigate away once
-      // useAuth finishes syncing the session into the store.
-    } catch (e) {
+      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      if (error) throw error;
+      // The spinner stays until AuthGate moves on once the profile has loaded.
+    } catch (err) {
       setLoading(false);
-      const msg = e instanceof Error ? e.message : String(e);
-      Alert.alert("Sign in failed", msg);
-      console.error("[sign-in] threw:", e);
+      setFormError(authErrorMessage(err));
     }
   };
 
   const handleForgotPassword = async () => {
-    if (!email) {
-      Alert.alert("Reset password", "Enter your email address first.");
+    resetMessages();
+    if (!isValidEmail(email)) {
+      setEmailError("Enter your email address first, then tap “Forgot password?”.");
       return;
     }
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
-    if (error) {
-      Alert.alert("Error", error.message);
-    } else {
-      Alert.alert("Check your email", "A password reset link has been sent.");
+    setEmailError("");
+    try {
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
+      if (error) throw error;
+      setNotice("Check your email. If you have an account, a reset link is on its way.");
+    } catch (err) {
+      setFormError(authErrorMessage(err));
     }
   };
 
@@ -80,8 +72,8 @@ export default function SignInScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View className="pt-6 pb-8">
-            <Link href="/(auth)/welcome" asChild>
-              <Pressable className="mb-6 flex-row items-center gap-1">
+            <Link href="/(auth)/welcome" dismissTo asChild>
+              <Pressable accessibilityRole="button" className="mb-6 flex-row items-center gap-1 self-start">
                 <ArrowLeft size={16} color={iconMuted} />
                 <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">Back</Text>
               </Pressable>
@@ -101,36 +93,46 @@ export default function SignInScreen() {
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               autoComplete="email"
+              textContentType="username"
               placeholder="you@example.com"
               error={emailError}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
 
-            <Input
+            <PasswordInput
+              ref={passwordRef}
               label="Password"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              placeholder="••••••••"
+              autoComplete="current-password"
+              textContentType="password"
+              error={passwordError}
+              returnKeyType="go"
+              onSubmitEditing={handleSignIn}
             />
 
-            <Pressable onPress={handleForgotPassword} className="self-end">
+            <Pressable
+              accessibilityRole="button"
+              onPress={handleForgotPassword}
+              className="self-end py-1 active:opacity-70"
+            >
               <Text className="text-accent text-sm">Forgot password?</Text>
             </Pressable>
 
-            <Button
-              label="Sign in"
-              onPress={handleSignIn}
-              loading={loading}
-              style={{ marginTop: 8 }}
-            />
+            <FormMessage message={formError} />
+            <FormMessage message={notice} tone="info" />
+
+            <Button label="Sign in" onPress={handleSignIn} loading={loading} />
           </View>
 
           <View className="flex-row justify-center mt-8 gap-1">
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">No account?</Text>
-            <Link href="/(auth)/sign-up" asChild>
-              <Pressable>
+            <Link href="/(auth)/sign-up" replace asChild>
+              <Pressable accessibilityRole="link">
                 <Text className="text-accent font-semibold text-sm">Sign up</Text>
               </Pressable>
             </Link>

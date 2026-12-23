@@ -52,9 +52,6 @@ jest.mock("@/lib/supabase", () => {
   };
 });
 
-jest.mock("@/features/notifications/services/pushService", () => ({
-  registerForPushNotifications: jest.fn(() => Promise.resolve(null)),
-}));
 jest.mock("@/features/notifications/services/notificationService", () => ({
   removeDeviceToken: jest.fn(() => Promise.resolve()),
 }));
@@ -65,6 +62,7 @@ jest.mock("@sentry/react-native", () => ({ setUser: jest.fn() }));
 
 import { useAuth } from "../useAuth";
 import { useAppStore } from "@/lib/store";
+import { useChatStore } from "@/features/chat/stores/chatStore";
 import * as Sentry from "@sentry/react-native";
 import { removeDeviceToken } from "@/features/notifications/services/notificationService";
 
@@ -223,7 +221,67 @@ describe("useAuth — session hydration", () => {
   });
 });
 
+describe("useAuth — regressions", () => {
+  const signIn = async () => {
+    mountAuth();
+    await act(async () => {
+      await mockCtl.authCb!("INITIAL_SESSION", SESSION);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+  };
+
+  it("returns from the auth callback without waiting on queries (deadlock)", () => {
+    mountAuth();
+    expect(mockCtl.authCb!("SIGNED_IN", SESSION)).toBeUndefined();
+    expect(useAppStore.getState().userId).toBeNull(); // work starts afterwards
+  });
+
+  it("keeps an onboarded user out of onboarding when the profile can't load", async () => {
+    await signIn();
+    act(() => renderer.unmount());
+    useAppStore.setState(INITIAL_STATE);
+    mockCanned.profiles = { data: null, error: { message: "offline" } };
+    const log = jest.spyOn(console, "error").mockImplementation(() => {});
+
+    await signIn();
+    log.mockRestore();
+
+    expect(useAppStore.getState().isProfileSynced).toBe(true);
+    expect(useAppStore.getState().hasCompletedOnboarding).toBe(true);
+  });
+
+  it("uses the stored entitlement when check-subscription fails", async () => {
+    mockCanned["fn:check-subscription"] = { data: null, error: { message: "500" } };
+    mockCanned.entitlements = { data: { tier: "premium" }, error: null };
+    await signIn();
+    expect(useAppStore.getState().isPremium).toBe(true);
+  });
+
+  it("restores the onboarding step and the weekly delivery day", async () => {
+    mockCanned.profiles = {
+      data: { display_name: "Ada", onboarding_completed: false, onboarding_step: 2 },
+      error: null,
+    };
+    (mockCanned.user_preferences as { data: Record<string, unknown> }).data.weekly_delivery_day = "friday";
+    await signIn();
+    const s = useAppStore.getState();
+    expect(s.hasCompletedOnboarding).toBe(false);
+    expect(s.onboardingStep).toBe(2);
+    expect(s.preferences.weeklyDeepDiveDay).toBe("friday");
+  });
+});
+
 describe("useAuth — sign out", () => {
+  it("removes the chat history, so the next person to sign in can't read it", async () => {
+    useChatStore.getState().addMessage({ id: "1", role: "user", content: "private", timestamp: 1 });
+    mountAuth();
+    await act(async () => {
+      await mockCtl.authCb!("SIGNED_OUT", null);
+    });
+    expect(useChatStore.getState().messages).toEqual([]);
+  });
+
   it("clears auth state, removes the device token, and clears the Sentry user on SIGNED_OUT", async () => {
     useAppStore.setState({
       isAuthenticated: true,

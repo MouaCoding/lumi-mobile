@@ -1,7 +1,7 @@
 import { supabase } from '@/lib/supabase';
 import type { UserPreferences } from '@/lib/store';
 import type { CategorySlug } from '@/constants/categories';
-import { toDbChannels } from '@/constants/channels';
+import { toDbChannels, toUiChannels } from '@/constants/channels';
 import type { Database } from '@/types/supabase';
 
 type ToneKey = Database['public']['Enums']['tone_key'];
@@ -66,6 +66,27 @@ export async function ensureProfileForUser(userId: string, displayName?: string 
     { onConflict: 'id' }
   );
   if (error) throw error;
+}
+
+/** Reads the saved preferences, or null when the user has none yet. Throws if it can't. */
+export async function loadUserPreferences(userId: string): Promise<UserPreferences | null> {
+  const { data, error } = await supabase
+    .from('user_preferences')
+    .select('*')
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  if (!data) return null;
+  return {
+    topics: data.selected_topics ?? [],
+    tone: data.selected_tone ?? 'neutral',
+    dailyDigest: data.daily_digest,
+    weeklyDeepDive: data.weekly_deep_dive,
+    deliveryTime: data.delivery_time?.slice(0, 5) ?? '08:00',
+    weeklyDeepDiveDay: data.weekly_delivery_day ?? 'sunday',
+    channels: toUiChannels(data.delivery_channels ?? ['push']),
+    digestStyle: data.digest_style === 'bites' ? 'bites' : 'standard',
+  };
 }
 
 export async function persistUserPreferences(userId: string, preferences: UserPreferences) {

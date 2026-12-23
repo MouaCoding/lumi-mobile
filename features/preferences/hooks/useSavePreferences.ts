@@ -1,7 +1,10 @@
 import { useCallback } from "react";
-import { Alert } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import { useAppStore, type UserPreferences } from "@/lib/store";
-import { persistUserPreferences } from "@/features/preferences/lib/userPreferences";
+import {
+  loadUserPreferences,
+  persistUserPreferences,
+} from "@/features/preferences/lib/userPreferences";
 
 /**
  * Single facade for editing user preferences: patches the store optimistically,
@@ -16,7 +19,7 @@ import { persistUserPreferences } from "@/features/preferences/lib/userPreferenc
 export function useSavePreferences() {
   const save = useCallback(async (patch: Partial<UserPreferences>): Promise<boolean> => {
     const userId = useAppStore.getState().userId;
-    const previous = useAppStore.getState().preferences;
+    let previous = useAppStore.getState().preferences;
 
     // Optimistic update — applies even when signed out (e.g. mid-onboarding).
     useAppStore.getState().setPreferences(patch);
@@ -24,11 +27,18 @@ export function useSavePreferences() {
     if (!userId) return true;
 
     try {
+      if (!useAppStore.getState().arePreferencesLoaded) {
+        // Startup couldn't load them, so the store holds defaults. Writing those
+        // would replace everything the user had chosen.
+        previous = (await loadUserPreferences(userId)) ?? previous;
+        useAppStore.getState().setPreferences({ ...previous, ...patch });
+        useAppStore.getState().setPreferencesLoaded(true);
+      }
       await persistUserPreferences(userId, useAppStore.getState().preferences);
       return true;
     } catch {
       useAppStore.getState().setPreferences(previous);
-      Alert.alert("Couldn't save changes", "Please check your connection and try again.");
+      showAlert("Couldn't save changes", "Please check your connection and try again.");
       return false;
     }
   }, []);

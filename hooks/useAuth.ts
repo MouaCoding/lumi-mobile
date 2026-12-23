@@ -1,17 +1,18 @@
 import { useEffect, useRef } from "react";
-import {
-  registerForPushNotifications,
-} from "@/features/notifications/services/pushService";
 import { removeDeviceToken } from "@/features/notifications/services/notificationService";
 import { useNotificationStore } from "@/features/notifications/stores/notificationStore";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
-import { toUiChannels } from "@/constants/channels";
-import { ensureProfileForUser } from "@/features/preferences/lib/userPreferences";
+import { rememberOnboarded, wasOnboarded } from "@/lib/onboardingCache";
+import { ensureProfileForUser, loadUserPreferences } from "@/features/preferences/lib/userPreferences";
+import { useChatStore } from "@/features/chat/stores/chatStore";
 import type { Session } from "@supabase/supabase-js";
 import * as Sentry from "@sentry/react-native";
 
 const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+/** False once the user has signed out or switched, so late responses are dropped. */
+const isCurrentUser = (userId: string) => useAppStore.getState().userId === userId;
 
 export function useAuth() {
   const {
@@ -22,7 +23,9 @@ export function useAuth() {
     setUserEmail,
     setUserId,
     setOnboardingComplete,
+    setOnboardingStep,
     setPreferences,
+    setPreferencesLoaded,
     setBookmarks,
     setReactions,
     setPremium,
@@ -63,55 +66,75 @@ export function useAuth() {
     try {
       await ensureProfileForUser(user.id, displayName);
 
-      const { data: profile } = await supabase
-        .from("profiles")
-        .select("display_name, onboarding_completed")
-        .eq("id", user.id)
-        .maybeSingle();
+      // Only what routing needs is awaited here; everything else loads after
+      // the user is already on their screen.
+      const [profileRes, prefs] = await Promise.all([
+        supabase
+          .from("profiles")
+          .select("display_name, onboarding_completed, onboarding_step")
+          .eq("id", user.id)
+          .maybeSingle(),
+        // undefined = couldn't load; null = none saved yet.
+        loadUserPreferences(user.id).catch((err) => {
+          console.warn("[useAuth] preferences didn't load:", err);
+          return undefined;
+        }),
+      ]);
+      if (profileRes.error) throw profileRes.error;
+      if (!isCurrentUser(user.id)) return;
 
+      const profile = profileRes.data;
       if (profile) {
         if (profile.display_name) setUserName(profile.display_name);
+        setOnboardingStep(profile.onboarding_step ?? 0);
         setOnboardingComplete(profile.onboarding_completed ?? false);
+        if (profile.onboarding_completed) rememberOnboarded(user.id);
       }
 
-      const { data: prefs } = await supabase
-        .from("user_preferences")
-        .select("*")
-        .eq("user_id", user.id)
-        .maybeSingle();
+      if (prefs) setPreferences(prefs);
+      setPreferencesLoaded(prefs !== undefined);
+    } catch (err) {
+      console.error("[useAuth] profile sync failed:", err);
+      // A failed load is not "hasn't onboarded": use what this device remembers.
+      const onboarded = await wasOnboarded(user.id);
+      if (isCurrentUser(user.id)) setOnboardingComplete(onboarded);
+    } finally {
+      // Always unblock AuthGate — even if a DB call throws.
+      setProfileSynced(true);
+    }
 
-      if (prefs) {
-        setPreferences({
-          topics: prefs.selected_topics ?? [],
-          tone: prefs.selected_tone ?? "neutral",
-          dailyDigest: prefs.daily_digest,
-          weeklyDeepDive: prefs.weekly_deep_dive,
-          deliveryTime: prefs.delivery_time?.slice(0, 5) ?? "08:00",
-          channels: toUiChannels(prefs.delivery_channels ?? ["push"]),
-          digestStyle: prefs.digest_style === "bites" ? "bites" : "standard",
-        });
-      }
+    loadSecondaryData(user.id).catch((err) =>
+      console.warn("[useAuth] secondary sync failed:", err),
+    );
+  };
 
+  /** Data no screen has to wait for. Each part fails on its own. */
+  const loadSecondaryData = async (userId: string) => {
+    const loadBookmarks = async () => {
       const { data: bookmarkData } = await supabase
         .from("bookmarks")
         .select("story_id")
-        .eq("user_id", user.id);
-      if (bookmarkData) {
+        .eq("user_id", userId);
+      if (bookmarkData && isCurrentUser(userId)) {
         setBookmarks(bookmarkData.map((b) => b.story_id));
       }
+    };
 
-      // Hydrate reactions so they survive app restart (docs/ENGINEERING_AUDIT.md F-6)
-      // — previously only ever written locally, never read back from the server.
+    // Hydrate reactions so they survive app restart (docs/ENGINEERING_AUDIT.md F-6)
+    // — previously only ever written locally, never read back from the server.
+    const loadReactions = async () => {
       const { data: reactionData } = await supabase
         .from("reactions")
         .select("story_id, reaction_type")
-        .eq("user_id", user.id);
-      if (reactionData) {
+        .eq("user_id", userId);
+      if (reactionData && isCurrentUser(userId)) {
         setReactions(
           Object.fromEntries(reactionData.map((r) => [r.story_id, r.reaction_type])),
         );
       }
+    };
 
+    const loadSubscription = async () => {
       const now = Date.now();
       const { subscriptionLastCheckedAt } = useAppStore.getState();
       const shouldRefreshSubscription =
@@ -120,48 +143,47 @@ export function useAuth() {
 
       if (shouldRefreshSubscription) {
         try {
-          const { data: subData } = await supabase.functions.invoke(
+          const { data: subData, error } = await supabase.functions.invoke(
             "check-subscription"
           );
+          // invoke() reports failures in `error` instead of throwing. Without
+          // this, an outage looks like "free" and downgrades premium users.
+          if (error) throw error;
+          if (!isCurrentUser(userId)) return;
           setPremium(subData?.tier === "premium");
           setSubscriptionLastCheckedAt(now);
         } catch {
           const { data: entitlement } = await supabase
             .from("entitlements")
             .select("tier")
-            .eq("user_id", user.id)
+            .eq("user_id", userId)
             .maybeSingle();
-          if (entitlement) setPremium(entitlement.tier === "premium");
+          if (entitlement && isCurrentUser(userId)) setPremium(entitlement.tier === "premium");
         }
       }
-    } finally {
-      // Always unblock AuthGate — even if a DB call throws, we have enough
-      // state (isAuthenticated, hasCompletedOnboarding default) to route safely.
-      setProfileSynced(true);
-    }
+    };
 
-    // Non-blocking work that must not delay the auth gate.
-    Promise.resolve(
-      supabase
+    const loadCredits = async () => {
+      const { data: credits } = await supabase
         .from("user_credits")
         .select("credits_used, credits_limit, reset_at")
-        .eq("user_id", user.id)
-        .maybeSingle(),
-    )
-      .then(({ data: credits }) => {
-        if (credits) {
-          useAppStore.getState().setCredits(
-            credits.credits_used,
-            credits.credits_limit,
-            credits.reset_at,
-          );
-        }
-      })
-      .catch(() => {});
+        .eq("user_id", userId)
+        .maybeSingle();
+      if (credits && isCurrentUser(userId)) {
+        useAppStore.getState().setCredits(
+          credits.credits_used,
+          credits.credits_limit,
+          credits.reset_at,
+        );
+      }
+    };
 
-    registerForPushNotifications().catch((err) => {
-      console.warn("Push registration failed:", err);
-    });
+    await Promise.allSettled([
+      loadBookmarks(),
+      loadReactions(),
+      loadSubscription(),
+      loadCredits(),
+    ]);
   };
 
   useEffect(() => {
@@ -182,39 +204,32 @@ export function useAuth() {
 
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
-      if (event === "INITIAL_SESSION") {
-        // Fires once on startup with the persisted session (or null if none).
-        // This is the authoritative signal for cold-start session restoration.
-        try {
-          if (session) {
-            await enqueuedSyncUserData(session);
-          }
-        } catch (err) {
-          console.error("[useAuth] INITIAL_SESSION sync failed:", err);
-        } finally {
-          clearTimeout(safety);
-          setAuthInitialized(true);
-          // If there was no session, profileSynced is irrelevant (user is not
-          // authenticated). If there was a session, syncUserData's own finally
-          // already set it. Either way, ensure it's true so AuthGate isn't
-          // permanently blocked on a no-session cold start.
-          setProfileSynced(true);
-        }
-      } else if (event === "SIGNED_IN" && session) {
-        try {
-          await enqueuedSyncUserData(session);
-        } catch (err) {
-          console.error("[useAuth] SIGNED_IN sync failed:", err);
-          // Ensure AuthGate is unblocked even if sync fails.
-          setProfileSynced(true);
-        }
+    } = supabase.auth.onAuthStateChange((event, session) => {
+      // Keep this callback synchronous. Supabase waits for it while holding its
+      // auth lock, and every query needs that lock, so awaiting one in here can
+      // deadlock. Hence the timer: the sync starts after the callback returns.
+      if (session && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) {
+        setTimeout(() => {
+          enqueuedSyncUserData(session)
+            .catch((err) => console.error(`[useAuth] ${event} sync failed:`, err))
+            .finally(() => {
+              clearTimeout(safety);
+              setAuthInitialized(true);
+              setProfileSynced(true);
+            });
+        }, 0);
+      } else if (event === "INITIAL_SESSION") {
+        // Cold start with nobody signed in.
+        clearTimeout(safety);
+        setAuthInitialized(true);
+        setProfileSynced(true);
       } else if (event === "TOKEN_REFRESHED" && session) {
         setAuthenticated(true);
       } else if (event === "SIGNED_OUT") {
         Sentry.setUser(null);
         resetNotifications();
         removeDeviceToken().catch(() => {}); // best-effort token cleanup
+        useChatStore.getState().clearHistory(); // stored on the device, not per account
         storeSignOut();
       }
     });

@@ -11,6 +11,7 @@ import { useColorScheme } from "nativewind";
 import { queryClient } from "@/lib/query-client";
 import { useAppStore } from "@/lib/store";
 import { useAuth } from "@/hooks/useAuth";
+import { resumeRoute } from "@/features/onboarding/lib/steps";
 import { NotificationProvider } from "@/features/notifications/providers/NotificationProvider";
 import { PushProvider } from "@/features/notifications/providers/PushProvider";
 import { RevenueCatProvider } from "@/features/billing/providers/RevenueCatProvider";
@@ -59,7 +60,7 @@ function ColorSchemeSync() {
 }
 
 function AuthGate() {
-  const { isAuthenticated, isAuthInitialized, isProfileSynced, hasCompletedOnboarding } = useAppStore();
+  const { isAuthenticated, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, onboardingStep } = useAppStore();
   const segments = useSegments();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
@@ -82,7 +83,7 @@ function AuthGate() {
     if (!isAuthenticated && !inAuthGroup) {
       router.replace("/(auth)/welcome");
     } else if (isAuthenticated && !hasCompletedOnboarding && !inOnboarding) {
-      router.replace("/(onboarding)/topics");
+      router.replace(resumeRoute(onboardingStep));
     } else if (isAuthenticated && hasCompletedOnboarding && (inAuthGroup || inOnboarding)) {
       // Covers two cases:
       // 1. Normal login: user just signed in and is still on an auth screen.

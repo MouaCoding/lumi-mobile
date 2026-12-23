@@ -1,4 +1,4 @@
-import { useRef, useCallback, useState } from "react";
+import React, { useRef, useCallback, useState } from "react";
 import {
   View,
   Text,
@@ -7,26 +7,31 @@ import {
   ScrollView,
   KeyboardAvoidingView,
   Platform,
-  Alert,
 } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import { Send, Sparkles, Trash2 } from "lucide-react-native";
 import * as Haptics from "expo-haptics";
 import { useChatStore, type ChatMessage } from "@/features/chat/stores/chatStore";
 import { useStreamingChat } from "@/features/chat/hooks/useStreamingChat";
+import { stripDigestConfig } from "@/features/digest/types/digestConfig";
+import { useApplyDigestConfig } from "@/features/preferences/hooks/useApplyDigestConfig";
+import { submitOnEnter } from "@/lib/submitOnEnter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 const WELCOME_CONTENT =
-  "Hi, I'm Lumi ✦ Ask me anything about today's news, or tell me what topics you want to explore. I'll synthesize intelligence from trusted sources.";
+  "Hi, I'm Lumi ✦ Ask me anything about today's news, or tell me the topics, tone or schedule you want and I'll update your digest.";
 
 const WELCOME_ID = "lumi-welcome";
 
 export default function ChatScreen() {
   const { messages, addMessage, updateLastMessage, removeLastMessage, clearHistory } = useChatStore();
   const [input, setInput] = useState("");
-  const scrollRef = useRef<ScrollView>(null);
+  const [confirmation, setConfirmation] = useState<string | null>(null);
+  const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const applyDigestConfig = useApplyDigestConfig();
   const { iconPrimary, iconMuted, placeholder } = useThemeColors();
 
   const { send, isStreaming, error, setError } = useStreamingChat<ChatMessage>({
@@ -52,7 +57,10 @@ export default function ChatScreen() {
     updateLastMessage,
     removeLastMessage,
     onDelta: () => scrollRef.current?.scrollToEnd({ animated: false }),
-    onStreamDone: () => scrollRef.current?.scrollToEnd({ animated: true }),
+    onStreamDone: (fullText) => {
+      applyDigestConfig(fullText).then(setConfirmation);
+      scrollRef.current?.scrollToEnd({ animated: true });
+    },
   });
 
   // The welcome message is shown when there are no persisted messages
@@ -66,11 +74,12 @@ export default function ChatScreen() {
     if (!text || isStreaming) return;
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     setInput("");
+    setConfirmation(null);
     send(text);
   }, [input, isStreaming, send]);
 
   function handleClearHistory() {
-    Alert.alert(
+    showAlert(
       "Clear conversation?",
       "This will remove all messages from this chat.",
       [
@@ -81,6 +90,7 @@ export default function ChatScreen() {
           onPress: () => {
             clearHistory();
             setError(null);
+            setConfirmation(null);
           },
         },
       ],
@@ -102,7 +112,7 @@ export default function ChatScreen() {
           </Text>
         </View>
         {messages.length > 0 && (
-          <Pressable onPress={handleClearHistory} className="p-1 active:opacity-70">
+          <Pressable onPress={handleClearHistory} accessibilityRole="button" accessibilityLabel="Clear conversation" className="p-1 active:opacity-70">
             <Trash2 size={18} color={iconMuted} />
           </Pressable>
         )}
@@ -111,7 +121,7 @@ export default function ChatScreen() {
       {/* Messages */}
       <KeyboardAvoidingView
         className="flex-1"
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior={Platform.OS === "web" ? undefined : "padding"}
       >
         <ScrollView
           ref={scrollRef}
@@ -120,7 +130,7 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
-          {displayMessages.map((msg) => (
+          {displayMessages.filter((m) => m.content !== "").map((msg) => (
             <View
               key={msg.id}
               className={`flex-row ${msg.role === "user" ? "justify-end" : "justify-start"}`}
@@ -144,7 +154,7 @@ export default function ChatScreen() {
                       : "text-foreground dark:text-dark-foreground"
                   }`}
                 >
-                  {msg.content}
+                  {stripDigestConfig(msg.content) || "All set."}
                 </Text>
               </View>
             </View>
@@ -164,6 +174,12 @@ export default function ChatScreen() {
             </View>
           )}
 
+          {confirmation && (
+            <Text accessibilityLiveRegion="polite" className="text-accent text-sm font-semibold pl-9">
+              {confirmation}
+            </Text>
+          )}
+
           {/* Error */}
           {error && (
             <View className="bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900 rounded-xl px-4 py-3">
@@ -180,15 +196,16 @@ export default function ChatScreen() {
             placeholderTextColor={placeholder}
             value={input}
             onChangeText={setInput}
-            onSubmitEditing={handleSend}
-            returnKeyType="send"
+            accessibilityLabel="Message Lumi"
             multiline
-            editable={!isStreaming}
+            {...submitOnEnter(handleSend)}
           />
           <Pressable
             className="w-11 h-11 rounded-full bg-primary items-center justify-center active:opacity-70 disabled:opacity-40 flex-shrink-0"
             onPress={handleSend}
             disabled={isStreaming || !input.trim()}
+            accessibilityRole="button"
+            accessibilityLabel="Send"
           >
             <Send size={18} color={COLORS.primaryForeground} />
           </Pressable>

@@ -32,7 +32,7 @@ import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CATEGORIES, type CategorySlug } from "@/constants/categories";
 import { COLORS } from "@/constants/theme";
-import type { DigestConfig, DigestStyle } from "@/features/digest/types/digestConfig";
+import type { DigestStyle } from "@/features/digest/types/digestConfig";
 import { useGenerateDigest } from "@/features/digest/hooks/useGenerateDigest";
 import { normalizeTone } from "@/features/preferences/lib/userPreferences";
 import { useSavePreferences } from "@/features/preferences/hooks/useSavePreferences";
@@ -49,7 +49,14 @@ function greeting(name?: string) {
   return name ? `${time}, ${name.split(" ")[0]}` : time;
 }
 
-function feedSubtitle(fatigue: number): string {
+/** A digest counts as current for two days, which also absorbs time zones. */
+function isCurrent(digestDate: string | undefined): boolean {
+  return !!digestDate && Date.now() - Date.parse(digestDate) < 48 * 3_600_000;
+}
+
+function feedSubtitle(fatigue: number, isGenerating: boolean, hasDigest: boolean): string {
+  if (isGenerating) return "Your digest is on its way.";
+  if (!hasDigest) return "Your personalized news, in one place.";
   if (fatigue >= FATIGUE_OVERRIDE_THRESHOLD) return "Curated for clarity — lighter signal today.";
   if (fatigue >= FATIGUE_CAP_THRESHOLD) return "Here's what actually matters today — curated for clarity.";
   return "Your personalized signal digest is ready.";
@@ -66,7 +73,6 @@ export default function FeedScreen() {
 
   const [activeCategory, setActiveCategory] = useState<CategorySlug | null>(null);
   const [aiChatOpen, setAiChatOpen] = useState(false);
-  const [digestConfig, setDigestConfig] = useState<DigestConfig | null>(null);
 
   // AuthGate blocks navigation into this screen until useAuth's sync completes
   // (isProfileSynced), so preferences.topics is already hydrated from the DB
@@ -121,9 +127,21 @@ export default function FeedScreen() {
     });
   }, [generate, userTopics, preferences.tone, preferences.dailyDigest, preferences.weeklyDeepDive, preferences.digestStyle]);
 
-  const handleConfigExtracted = useCallback((config: DigestConfig) => {
-    setDigestConfig(config);
-  }, []);
+  // Onboarding ends here instead of on a waiting screen: today's stories are
+  // already readable while the user's first digest is generated.
+  const needsFirstDigest = useAppStore((s) => s.needsFirstDigest);
+  const setNeedsFirstDigest = useAppStore((s) => s.setNeedsFirstDigest);
+  useEffect(() => {
+    if (!needsFirstDigest) return;
+    setNeedsFirstDigest(false);
+    generate(userTopics.slice(0, 1), {
+      tone: normalizeTone(preferences.tone),
+      userTopics,
+      isFirstDigest: true,
+    });
+    // Runs once per completed onboarding; the flag is the only trigger.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [needsFirstDigest]);
 
   // Switch daily digest style (RFC-013).
   const handleStyleChange = useCallback(
@@ -195,7 +213,7 @@ export default function FeedScreen() {
             funFactSourceUrl={currentDigest?.fun_fact_source_url}
             dateLabel={dateLabel}
             greetingText={greeting(userName)}
-            subtitle={feedSubtitle(fatigueLevel)}
+            subtitle={feedSubtitle(fatigueLevel, isGenerating, isCurrent(currentDigest?.digest_date))}
             toggle={<BitesToggle value={preferences.digestStyle} onChange={handleStyleChange} />}
             onGenerate={handleGenerateDigest}
             isGenerating={isGenerating}
@@ -216,7 +234,7 @@ export default function FeedScreen() {
           {greeting(userName)}
         </Text>
         <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
-          {feedSubtitle(fatigueLevel)}
+          {feedSubtitle(fatigueLevel, isGenerating, isCurrent(currentDigest?.digest_date))}
         </Text>
         {fatigueLevel >= FATIGUE_CAP_THRESHOLD && (
           <View className="mt-2 flex-row items-center gap-1.5 self-start bg-accent/10 px-2.5 py-1 rounded-full">
@@ -266,16 +284,7 @@ export default function FeedScreen() {
         <DigestAIChat
           isOpen={aiChatOpen}
           onToggle={() => setAiChatOpen((v) => !v)}
-          onConfigExtracted={handleConfigExtracted}
         />
-        {digestConfig && !aiChatOpen && (
-          <View className="flex-row items-center justify-center gap-1 mt-1.5">
-            <Sparkles size={12} color={COLORS.accent} />
-            <Text className="text-accent text-xs uppercase tracking-wider font-semibold">
-              AI config · {digestConfig.topics.length} topics · {digestConfig.frequency}
-            </Text>
-          </View>
-        )}
       </View>
 
       {/* Today's Signal */}
@@ -328,7 +337,7 @@ export default function FeedScreen() {
         <ErrorState
           title="Couldn't load stories"
           message="Lumi couldn't pull today's stories. Pull down to retry."
-          onRetry={refetch}
+          onRetry={() => refetch()}
         />
       )}
 
@@ -450,7 +459,9 @@ export default function FeedScreen() {
         refreshControl={
           <RefreshControl
             refreshing={isRefetching}
-            onRefresh={() => refetch()}
+            onRefresh={() => {
+              refetch();
+            }}
             tintColor={COLORS.primary}
           />
         }

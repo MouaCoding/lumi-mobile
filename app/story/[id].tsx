@@ -4,8 +4,8 @@ import {
   ScrollView,
   Pressable,
   Share,
-  Alert,
 } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import * as WebBrowser from "expo-web-browser";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -96,12 +96,12 @@ export default function StoryScreen() {
     } catch {
       if (previous === undefined) clearReaction(id);
       else setReaction(id, previous);
-      Alert.alert("Couldn't save your reaction", "Please check your connection and try again.");
+      showAlert("Couldn't save your reaction", "Please check your connection and try again.");
     }
   };
 
   // Track view duration: fire on unmount
-  const viewStartRef = useRef(Date.now());
+  const viewStartRef = useRef(0);
   useEffect(() => {
     viewStartRef.current = Date.now();
     return () => {
@@ -136,7 +136,7 @@ export default function StoryScreen() {
     });
     const ok = await toggleBookmark(id);
     if (!ok) {
-      Alert.alert("Couldn't save bookmark", "Please check your connection and try again.");
+      showAlert("Couldn't save bookmark", "Please check your connection and try again.");
     }
   };
 
@@ -157,7 +157,7 @@ export default function StoryScreen() {
         showTitle: true,
       });
     } catch {
-      Alert.alert("Could not open link", "Please try again or check your connection.");
+      showAlert("Could not open link", "Please try again or check your connection.");
     }
   };
 
@@ -202,15 +202,25 @@ export default function StoryScreen() {
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background" edges={["top", "bottom"]}>
       {/* Top bar */}
       <View className="flex-row items-center justify-between px-5 py-3 border-b border-border dark:border-dark-border">
-        <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1">
+        <Pressable
+          // A story opened from a link or after a reload has nothing to go back to.
+          onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+          accessibilityRole="button"
+          className="p-1 flex-row items-center gap-1"
+        >
           <ArrowLeft size={16} color={iconAccent} />
           <Text className="text-accent text-base">Back</Text>
         </Pressable>
         <View className="flex-row gap-4">
-          <Pressable onPress={handleShare} className="p-1">
+          <Pressable onPress={handleShare} accessibilityRole="button" accessibilityLabel="Share story" className="p-1">
             <Share2 size={20} color={iconPrimary} />
           </Pressable>
-          <Pressable onPress={handleBookmark} className="p-1">
+          <Pressable
+            onPress={handleBookmark}
+            accessibilityRole="button"
+            accessibilityLabel={isBookmarked ? "Remove bookmark" : "Bookmark story"}
+            className="p-1"
+          >
             <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
               <Bookmark size={22} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
             </View>

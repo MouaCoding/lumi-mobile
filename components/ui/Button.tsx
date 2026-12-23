@@ -50,6 +50,9 @@ export function Button({
       <Pressable
         onPress={onPress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        aria-disabled={isDisabled} aria-busy={loading}
         style={[{ opacity: isDisabled ? 0.5 : 1, width: fullWidth ? "100%" : undefined }, style]}
         className="active:opacity-75"
       >
@@ -96,6 +99,9 @@ export function Button({
       <Pressable
         onPress={onPress}
         disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        aria-disabled={isDisabled} aria-busy={loading}
         className="w-10 h-10 rounded-full bg-muted dark:bg-dark-muted items-center justify-center active:opacity-70"
         style={[{ opacity: isDisabled ? 0.5 : 1 }, style]}
       >
@@ -124,6 +130,9 @@ export function Button({
     <Pressable
       onPress={onPress}
       disabled={isDisabled}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      aria-disabled={isDisabled} aria-busy={loading}
       style={[{ opacity: isDisabled ? 0.5 : 1, width: fullWidth ? "100%" : undefined }, style]}
       className={`items-center justify-center flex-row gap-2 ${SIZE_CLASSES[size]} ${variantClasses[variant]} active:opacity-70`}
     >

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import { useAppStore } from "@/lib/store";
 import {
   isRevenueCatAvailable,
@@ -25,7 +25,7 @@ export function useSubscription() {
 
   const purchase = async () => {
     if (!isRevenueCatAvailable()) {
-      Alert.alert(
+      showAlert(
         "Not available",
         "Purchases require a development or production build, not Expo Go.",
       );
@@ -39,7 +39,7 @@ export function useSubscription() {
       if (result.cancelled) return; // user dismissed the store sheet — silent
 
       if (!result.ok) {
-        Alert.alert("Purchase failed", result.error ?? "Please try again.");
+        showAlert("Purchase failed", result.error ?? "Please try again.");
         return;
       }
 
@@ -48,10 +48,10 @@ export function useSubscription() {
       setPremium(result.premium);
 
       if (result.premium) {
-        Alert.alert("Welcome to Premium!", "Enjoy unlimited digests.");
+        showAlert("Welcome to Premium!", "Enjoy unlimited digests.");
       } else {
         // Purchase captured but entitlement not active yet (e.g. webhook lag).
-        Alert.alert(
+        showAlert(
           "Payment received",
           "Your subscription is being activated — premium will unlock shortly.",
         );
@@ -63,19 +63,19 @@ export function useSubscription() {
 
   const restore = async () => {
     if (!isRevenueCatAvailable()) {
-      Alert.alert("Not available", "Restoring purchases requires a native build.");
+      showAlert("Not available", "Restoring purchases requires a native build.");
       return;
     }
     setLoading(true);
     try {
       const premium = await restorePremium();
       if (premium === null) {
-        Alert.alert("Restore failed", "Could not restore purchases. Please try again.");
+        showAlert("Restore failed", "Could not restore purchases. Please try again.");
         return;
       }
       setSubscriptionLastCheckedAt(Date.now());
       setPremium(premium);
-      Alert.alert(
+      showAlert(
         premium ? "Purchases restored" : "Nothing to restore",
         premium ? "Your Premium subscription is active." : "No active subscription was found.",
       );
@@ -89,7 +89,7 @@ export function useSubscription() {
   const manageSubscription = async () => {
     const opened = await openNativeSubscriptionManagement();
     if (!opened) {
-      Alert.alert(
+      showAlert(
         "Could not open subscription settings",
         "Manage your subscription from the App Store / Play Store app instead.",
       );

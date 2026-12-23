@@ -24,7 +24,7 @@ export interface ChannelMeta {
 export const CHANNELS: ChannelMeta[] = [
   { id: "push", icon: Bell, label: "Push notifications", description: "Alerts on your device" },
   { id: "email", icon: Mail, label: "Email digest", description: "Daily email summary" },
-  { id: "app", icon: Smartphone, label: "In-app only", description: "Feed badge & feed" },
+  { id: "app", icon: Smartphone, label: "In-app", description: "Badge and notification inbox" },
 ];
 
 export const UI_TO_DB_CHANNEL: Record<UIChannel, DBChannel> = {

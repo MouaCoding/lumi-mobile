@@ -114,7 +114,7 @@ export default function ArchiveScreen() {
                   You&apos;ve seen all your digests
                 </Text>
               )
-              : null
+              : undefined
           }
           ListEmptyComponent={
             <EmptyState

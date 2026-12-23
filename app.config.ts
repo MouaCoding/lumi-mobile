@@ -9,7 +9,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   icon: "./assets/icon.png",
   scheme: "lumi",
   userInterfaceStyle: "automatic",
-  // New architecture is enabled by default in Expo SDK 55+, no opt-in field needed.
+  // The new architecture is always on; there is no opt-in field.
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.lumi.app",

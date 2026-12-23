@@ -109,6 +109,11 @@ describe("store — credit state", () => {
 // is surfaced as a typed error from streamChat().
 
 // Mock expo-secure-store is provided by __mocks__/expo-secure-store.ts
+// Phones stream through expo/fetch; send it to the global fetch stubbed below.
+jest.mock("expo/fetch", () => ({
+  fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
+
 jest.mock("@/lib/supabase", () => ({
   supabase: {
     auth: {

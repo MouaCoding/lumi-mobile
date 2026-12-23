@@ -1,4 +1,4 @@
-import type { Router } from "expo-router";
+import type { useRouter } from "expo-router";
 import type { AppNotification, NotificationType } from "../types";
 
 export interface NavigationTarget {
@@ -60,7 +60,9 @@ export function resolveNotificationTarget(
 /** Pushes a resolved NavigationTarget, falling back to the tabs root if the
  * route can't be pushed (e.g. a stale/unsupported pathname). Shared by
  * navigateFromNotification and navigateToDeepLinkUrl below. */
-export function navigateToTarget(router: Router, target: NavigationTarget): void {
+type AppRouter = ReturnType<typeof useRouter>;
+
+export function navigateToTarget(router: AppRouter, target: NavigationTarget): void {
   try {
     if (target.params) {
       router.push({ pathname: target.pathname as never, params: target.params });
@@ -74,7 +76,7 @@ export function navigateToTarget(router: Router, target: NavigationTarget): void
 }
 
 export function navigateFromNotification(
-  router: Router,
+  router: AppRouter,
   notification: AppNotification,
 ): void {
   const target = resolveNotificationTarget(notification);
@@ -85,7 +87,7 @@ export function navigateFromNotification(
 /** Navigates directly from a raw `lumi://` URL — used for deep links opened
  * from outside the app (a browser, email, QR code, another app), as opposed
  * to a push-notification tap (which goes through navigateFromNotification). */
-export function navigateToDeepLinkUrl(router: Router, url: string): void {
+export function navigateToDeepLinkUrl(router: AppRouter, url: string): void {
   const target = parseDeepLinkUrl(url);
   if (!target) return;
   navigateToTarget(router, target);

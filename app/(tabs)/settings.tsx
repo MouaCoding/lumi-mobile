@@ -4,10 +4,10 @@ import {
   Text,
   Pressable,
   ScrollView,
-  Alert,
   Switch,
   Platform,
 } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
 import { Bell, ChevronRight, Check, Clock } from "lucide-react-native";
@@ -124,7 +124,7 @@ export default function SettingsScreen() {
       ? activeChannels.filter((c) => c !== id)
       : [...activeChannels, id];
     if (next.length === 0) {
-      Alert.alert("At least one channel required", "Keep at least one delivery channel enabled.");
+      showAlert("At least one channel required", "Keep at least one delivery channel enabled.");
       return;
     }
     setSavingChannels(true);
@@ -133,7 +133,7 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    Alert.alert("Sign out", "Are you sure you want to sign out?", [
+    showAlert("Sign out", "Are you sure you want to sign out?", [
       { text: "Cancel", style: "cancel" },
       {
         text: "Sign out",
@@ -148,7 +148,7 @@ export default function SettingsScreen() {
   };
 
   const handleDeleteAccount = () => {
-    Alert.alert(
+    showAlert(
       "Delete account",
       "This will permanently delete your account and all data. This cannot be undone.",
       [
@@ -163,7 +163,7 @@ export default function SettingsScreen() {
               signOut();
               router.replace("/(auth)/welcome");
             } catch {
-              Alert.alert("Error", "Could not delete account. Please contact support.");
+              showAlert("Error", "Could not delete account. Please contact support.");
             }
           },
         },

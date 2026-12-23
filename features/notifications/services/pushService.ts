@@ -1,4 +1,5 @@
 import * as Notifications from "expo-notifications";
+import { AndroidImportance } from "expo-notifications";
 import * as Device from "expo-device";
 import Constants from "expo-constants";
 import { Platform } from "react-native";
@@ -60,11 +61,19 @@ export async function getExpoPushToken(): Promise<string | null> {
   }
 }
 
-export async function registerForPushNotifications(): Promise<string | null> {
+/**
+ * Registers this device for push. Only shows the system permission prompt when
+ * `prompt` is set: iOS allows it once, so it must not appear before the user has
+ * asked for notifications.
+ */
+export async function registerForPushNotifications({
+  prompt = false,
+}: { prompt?: boolean } = {}): Promise<string | null> {
   if (!Device.isDevice) return null;
 
   const status = await getPushPermissionStatus();
   if (status === "denied") return null;
+  if (status !== "granted" && !prompt) return null;
 
   const granted =
     status === "granted" ? "granted" : await requestPushPermission();
@@ -95,7 +104,7 @@ async function registerForPushNotificationsWithRetry(): Promise<string | null> {
       if (Platform.OS === "android") {
         await Notifications.setNotificationChannelAsync("default", {
           name: "Default",
-          importance: Notifications.AndroidImportance.MAX,
+          importance: AndroidImportance.MAX,
         });
       }
 
@@ -153,7 +162,7 @@ export async function setupAndroidChannels(): Promise<void> {
 
   await Notifications.setNotificationChannelAsync("default", {
     name: "General",
-    importance: Notifications.AndroidImportance.DEFAULT,
+    importance: AndroidImportance.DEFAULT,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: "#174145",
   });
@@ -161,7 +170,7 @@ export async function setupAndroidChannels(): Promise<void> {
   await Notifications.setNotificationChannelAsync("digests", {
     name: "Digests",
     description: "Daily and weekly digest notifications",
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     vibrationPattern: [0, 250, 250, 250],
     lightColor: "#174145",
     sound: "default",
@@ -170,7 +179,7 @@ export async function setupAndroidChannels(): Promise<void> {
   await Notifications.setNotificationChannelAsync("breaking", {
     name: "Breaking News",
     description: "Breaking news and trending stories",
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: "#d18147",
     sound: "default",
   });
@@ -178,7 +187,7 @@ export async function setupAndroidChannels(): Promise<void> {
   await Notifications.setNotificationChannelAsync("billing", {
     name: "Billing",
     description: "Subscription and payment notifications",
-    importance: Notifications.AndroidImportance.HIGH,
+    importance: AndroidImportance.HIGH,
     lightColor: "#174145",
   });
 }

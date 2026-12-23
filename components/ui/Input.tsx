@@ -7,12 +7,13 @@ import {
 } from "react-native";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
-interface InputProps extends Omit<TextInputProps, "style"> {
+export interface InputProps extends Omit<TextInputProps, "style"> {
   label?: string;
   error?: string;
   hint?: string;
   rightElement?: React.ReactNode;
   containerClassName?: string;
+  ref?: React.Ref<React.ComponentRef<typeof TextInput>>;
 }
 
 export function Input({
@@ -21,6 +22,7 @@ export function Input({
   hint,
   rightElement,
   containerClassName = "",
+  ref,
   ...props
 }: InputProps) {
   const [focused, setFocused] = useState(false);
@@ -42,6 +44,8 @@ export function Input({
         }`}
       >
         <TextInput
+          ref={ref}
+          accessibilityLabel={label}
           className="flex-1 text-foreground dark:text-dark-foreground text-sm"
           placeholderTextColor={placeholder}
           onFocus={() => setFocused(true)}

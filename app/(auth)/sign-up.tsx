@@ -1,18 +1,14 @@
-import { useState } from "react";
-import {
-  View,
-  Text,
-  Pressable,
-  Alert,
-  KeyboardAvoidingView,
-  ScrollView,
-} from "react-native";
+import { useRef, useState, type ComponentRef } from "react";
+import { View, Text, Pressable, KeyboardAvoidingView, ScrollView, type TextInput } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft } from "lucide-react-native";
 import { supabase } from "@/lib/supabase";
+import { authErrorMessage, isValidEmail } from "@/lib/auth/messages";
 import { Input } from "@/components/ui/Input";
+import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
+import { FormMessage } from "@/components/ui/FormMessage";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export default function SignUpScreen() {
@@ -20,39 +16,41 @@ export default function SignUpScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
+  const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+  const emailRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
   const { iconMuted } = useThemeColors();
 
   const handleSignUp = async () => {
-    setPasswordError("");
-    if (!email || !password) {
-      Alert.alert("Error", "Please fill in all fields.");
-      return;
-    }
-    if (password.length < 8) {
-      setPasswordError("Password must be at least 8 characters.");
-      return;
-    }
+    if (loading) return;
+    const nextEmailError = isValidEmail(email) ? "" : "Enter a valid email address.";
+    const nextPasswordError = password.length >= 8 ? "" : "Use at least 8 characters.";
+    setEmailError(nextEmailError);
+    setPasswordError(nextPasswordError);
+    setFormError(null);
+    setNotice(null);
+    if (nextEmailError || nextPasswordError) return;
+
     setLoading(true);
-    const { data, error } = await supabase.auth.signUp({
-      email: email.trim(),
-      password,
-      options: {
-        data: { full_name: name.trim() || undefined },
-      },
-    });
-    if (error) {
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email: email.trim(),
+        password,
+        options: { data: { full_name: name.trim() || undefined } },
+      });
+      if (error) throw error;
+      // With a session the button keeps its spinner until AuthGate opens
+      // onboarding. Without one, the project requires confirming the email.
+      if (!data.session) {
+        setLoading(false);
+        setNotice("Check your email. We sent a link to confirm your account.");
+      }
+    } catch (err) {
       setLoading(false);
-      Alert.alert("Sign up failed", error.message);
-    } else if (data.session) {
-      // Email confirmation is disabled — session is live; AuthGate will
-      // navigate away once useAuth finishes syncing the profile.
-    } else {
-      setLoading(false);
-      Alert.alert(
-        "Check your email",
-        "We sent a confirmation link to activate your account."
-      );
+      setFormError(authErrorMessage(err));
     }
   };
 
@@ -65,8 +63,8 @@ export default function SignUpScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <View className="pt-6 pb-8">
-            <Link href="/(auth)/welcome" asChild>
-              <Pressable className="mb-6 flex-row items-center gap-1">
+            <Link href="/(auth)/welcome" dismissTo asChild>
+              <Pressable accessibilityRole="button" className="mb-6 flex-row items-center gap-1 self-start">
                 <ArrowLeft size={16} color={iconMuted} />
                 <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">Back</Text>
               </Pressable>
@@ -75,7 +73,7 @@ export default function SignUpScreen() {
               Create account
             </Text>
             <Text className="text-muted-foreground dark:text-dark-muted-foreground mt-1 text-sm">
-              Start your personalized news journey.
+              Three quick questions, then your first digest.
             </Text>
           </View>
 
@@ -85,43 +83,55 @@ export default function SignUpScreen() {
               value={name}
               onChangeText={setName}
               autoComplete="name"
+              textContentType="name"
               placeholder="Your name"
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => emailRef.current?.focus()}
             />
 
             <Input
+              ref={emailRef}
               label="Email"
               value={email}
               onChangeText={setEmail}
               keyboardType="email-address"
               autoCapitalize="none"
+              autoCorrect={false}
               autoComplete="email"
+              textContentType="username"
               placeholder="you@example.com"
+              error={emailError}
+              returnKeyType="next"
+              submitBehavior="submit"
+              onSubmitEditing={() => passwordRef.current?.focus()}
             />
 
-            <Input
+            <PasswordInput
+              ref={passwordRef}
               label="Password"
               value={password}
               onChangeText={setPassword}
-              secureTextEntry
               autoComplete="new-password"
-              placeholder="Min 8 characters"
+              textContentType="newPassword"
               error={passwordError}
               hint="At least 8 characters"
+              returnKeyType="go"
+              onSubmitEditing={handleSignUp}
             />
 
-            <Button
-              label="Create account"
-              onPress={handleSignUp}
-              loading={loading}
-            />
+            <FormMessage message={formError} />
+            <FormMessage message={notice} tone="info" />
+
+            <Button label="Create account" onPress={handleSignUp} loading={loading} />
           </View>
 
           <View className="flex-row justify-center mt-8 gap-1">
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">
               Already have an account?
             </Text>
-            <Link href="/(auth)/sign-in" asChild>
-              <Pressable>
+            <Link href="/(auth)/sign-in" replace asChild>
+              <Pressable accessibilityRole="link">
                 <Text className="text-accent font-semibold text-sm">Sign in</Text>
               </Pressable>
             </Link>

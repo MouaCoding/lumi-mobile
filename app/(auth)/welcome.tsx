@@ -1,5 +1,6 @@
 import { ComponentType, useState, useEffect } from "react";
-import { View, Text, Pressable, Alert, Platform, ScrollView } from "react-native";
+import { View, Text, Pressable, Platform, ScrollView } from "react-native";
+import { showAlert } from "@/lib/dialog";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { BookOpen, Sparkles, Clock } from "lucide-react-native";
@@ -52,7 +53,7 @@ export default function WelcomeScreen() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
       if (message !== "User cancelled") {
-        Alert.alert("Sign in failed", "Could not sign in with Google. Please try again.");
+        showAlert("Sign in failed", "Could not sign in with Google. Please try again.");
       }
     } finally {
       setIsGoogleLoading(false);
@@ -66,7 +67,7 @@ export default function WelcomeScreen() {
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
       if (code !== "ERR_REQUEST_CANCELED") {
-        Alert.alert("Sign in failed", "Could not sign in with Apple. Please try again.");
+        showAlert("Sign in failed", "Could not sign in with Apple. Please try again.");
       }
     } finally {
       setIsAppleLoading(false);

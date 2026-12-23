@@ -1,24 +1,61 @@
+import { Platform } from 'react-native';
+import { fetch as expoFetch } from 'expo/fetch';
 import { supabase } from '@/lib/supabase';
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from '@/lib/config';
 
 type Msg = { role: 'user' | 'assistant'; content: string };
 
-export function parseSSELines(text: string, onDelta: (chunk: string) => void): boolean {
+// React Native's built-in fetch has no `response.body`, so replies arrived all
+// at once on phones. expo/fetch streams there; browsers already do.
+const streamingFetch = (Platform.OS === 'web' ? globalThis.fetch : expoFetch) as typeof expoFetch;
+
+/** Incremental parser for the chat function's server-sent events. */
+export function createSSEParser(onDelta: (chunk: string) => void) {
+  let buffer = '';
   let done = false;
-  for (const raw of text.split('\n')) {
-    let line = raw.trim();
-    if (line.endsWith('\r')) line = line.slice(0, -1);
-    if (line.startsWith(':') || line === '') continue;
-    if (!line.startsWith('data: ')) continue;
-    const jsonStr = line.slice(6).trim();
-    if (jsonStr === '[DONE]') { done = true; break; }
+
+  const handleLine = (raw: string) => {
+    const line = raw.trim();
+    if (!line.startsWith('data:')) return; // blank lines, comments, event names
+    const payload = line.slice(5).trim();
+    if (payload === '[DONE]') {
+      done = true;
+      return;
+    }
     try {
-      const parsed = JSON.parse(jsonStr);
-      const content = parsed.choices?.[0]?.delta?.content as string | undefined;
+      const content = JSON.parse(payload).choices?.[0]?.delta?.content as string | undefined;
       if (content) onDelta(content);
-    } catch { /* skip malformed */ }
-  }
-  return done;
+    } catch {
+      // Only whole lines get here, so waiting for more data can't repair it.
+      // Skip it; retrying it would block every line that follows.
+    }
+  };
+
+  return {
+    /** Feeds text in; returns true once the stream has signalled its end. */
+    push(chunk: string): boolean {
+      buffer += chunk;
+      let newline: number;
+      while (!done && (newline = buffer.indexOf('\n')) !== -1) {
+        const line = buffer.slice(0, newline);
+        buffer = buffer.slice(newline + 1);
+        handleLine(line);
+      }
+      return done;
+    },
+    /** Handles a final line that had no trailing newline. */
+    end(): boolean {
+      if (!done && buffer) handleLine(buffer);
+      buffer = '';
+      return done;
+    },
+  };
+}
+
+export function parseSSELines(text: string, onDelta: (chunk: string) => void): boolean {
+  const parser = createSSEParser(onDelta);
+  parser.push(text);
+  return parser.end();
 }
 
 export async function streamChat({
@@ -35,7 +72,7 @@ export async function streamChat({
   const { data: { session } } = await supabase.auth.getSession();
   const token = session?.access_token ?? SUPABASE_ANON_KEY;
 
-  const resp = await fetch(`${SUPABASE_URL}/functions/v1/${functionName}`, {
+  const resp = await streamingFetch(`${SUPABASE_URL}/functions/v1/${functionName}`, {
     method: 'POST',
     headers: {
       'Content-Type': 'application/json',
@@ -56,47 +93,30 @@ export async function streamChat({
     throw err;
   }
 
-  // Fallback: body streaming not available (older RN / some Android)
-  if (!resp.body) {
-    const text = await resp.text();
-    parseSSELines(text, onDelta);
-    onDone();
-    return;
-  }
+  let received = false;
+  const parser = createSSEParser((chunk) => {
+    received = true;
+    onDelta(chunk);
+  });
 
-  const reader = resp.body.getReader();
-  const decoder = new TextDecoder();
-  let textBuffer = '';
-  let streamDone = false;
-
-  while (!streamDone) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    textBuffer += decoder.decode(value, { stream: true });
-
-    let newlineIndex: number;
-    while ((newlineIndex = textBuffer.indexOf('\n')) !== -1) {
-      let line = textBuffer.slice(0, newlineIndex);
-      textBuffer = textBuffer.slice(newlineIndex + 1);
-      if (line.endsWith('\r')) line = line.slice(0, -1);
-      if (line.startsWith(':') || line.trim() === '') continue;
-      if (!line.startsWith('data: ')) continue;
-
-      const jsonStr = line.slice(6).trim();
-      if (jsonStr === '[DONE]') { streamDone = true; break; }
-
-      try {
-        const parsed = JSON.parse(jsonStr);
-        const content = parsed.choices?.[0]?.delta?.content as string | undefined;
-        if (content) onDelta(content);
-      } catch {
-        textBuffer = line + '\n' + textBuffer;
+  if (resp.body) {
+    const reader = resp.body.getReader();
+    const decoder = new TextDecoder();
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (parser.push(decoder.decode(value, { stream: true }))) {
+        reader.cancel().catch(() => {});
         break;
       }
     }
+  } else {
+    parser.push(await resp.text());
   }
+  parser.end();
 
-  if (textBuffer.trim()) parseSSELines(textBuffer, onDelta);
+  // Otherwise the chat shows an empty bubble with no explanation.
+  if (!received) throw new Error("Lumi didn't send a reply. Please try again.");
 
   onDone();
 }

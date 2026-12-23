@@ -57,7 +57,7 @@ export default function LibraryScreen() {
           ListFooterComponent={
             isFetchingNextPage
               ? <PageLoadingSpinner />
-              : null
+              : undefined
           }
           ListEmptyComponent={
             <EmptyState

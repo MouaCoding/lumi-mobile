@@ -24,12 +24,19 @@ interface AppState {
   // value arrives from the database.
   isProfileSynced: boolean;
   hasCompletedOnboarding: boolean;
+  // Onboarding steps finished so far (profiles.onboarding_step) — where to resume.
+  onboardingStep: number;
+  // Set when onboarding finishes; the feed then generates the first digest.
+  needsFirstDigest: boolean;
   userName: string;
   userEmail: string;
   userId: string | null;
   isPremium: boolean;
   isDarkMode: boolean;
   preferences: UserPreferences;
+  // False while `preferences` may still be defaults rather than the user's own.
+  // A save writes the whole row, so it must load the real one first.
+  arePreferencesLoaded: boolean;
   bookmarks: string[];
   reactions: Record<string, string>;
   // Personalization: per-topic affinity scores (0–1, neutral = 0.5)
@@ -47,10 +54,13 @@ interface AppState {
   setAuthInitialized: (v: boolean) => void;
   setProfileSynced: (v: boolean) => void;
   setOnboardingComplete: (v: boolean) => void;
+  setOnboardingStep: (step: number) => void;
+  setNeedsFirstDigest: (v: boolean) => void;
   setUserName: (name: string) => void;
   setUserEmail: (email: string) => void;
   setUserId: (id: string | null) => void;
   setPreferences: (p: Partial<UserPreferences>) => void;
+  setPreferencesLoaded: (v: boolean) => void;
   setBookmarks: (ids: string[]) => void;
   toggleBookmark: (storyId: string) => void;
   setReactions: (reactions: Record<string, string>) => void;
@@ -83,12 +93,15 @@ export const useAppStore = create<AppState>((set) => ({
   isAuthInitialized: false,
   isProfileSynced: false,
   hasCompletedOnboarding: false,
+  onboardingStep: 0,
+  needsFirstDigest: false,
   userName: "",
   userEmail: "",
   userId: null,
   isPremium: false,
   isDarkMode: false,
   preferences: defaultPreferences,
+  arePreferencesLoaded: false,
   bookmarks: [],
   reactions: {},
   interestScores: {},
@@ -102,11 +115,14 @@ export const useAppStore = create<AppState>((set) => ({
   setAuthInitialized: (v) => set({ isAuthInitialized: v }),
   setProfileSynced: (v) => set({ isProfileSynced: v }),
   setOnboardingComplete: (v) => set({ hasCompletedOnboarding: v }),
+  setOnboardingStep: (step) => set({ onboardingStep: step }),
+  setNeedsFirstDigest: (v) => set({ needsFirstDigest: v }),
   setUserName: (name) => set({ userName: name }),
   setUserEmail: (email) => set({ userEmail: email }),
   setUserId: (id) => set({ userId: id }),
   setPreferences: (p) =>
     set((state) => ({ preferences: { ...state.preferences, ...p } })),
+  setPreferencesLoaded: (v) => set({ arePreferencesLoaded: v }),
   setBookmarks: (ids) => set({ bookmarks: ids }),
   toggleBookmark: (storyId) =>
     set((state) => ({
@@ -139,11 +155,17 @@ export const useAppStore = create<AppState>((set) => ({
       isAuthenticated: false,
       isProfileSynced: false,
       hasCompletedOnboarding: false,
+      onboardingStep: 0,
+      needsFirstDigest: false,
       userName: "",
       userEmail: "",
       userId: null,
       isPremium: false,
+      // Otherwise signing back in within the cache window skips the check and
+      // leaves a premium user on the free tier.
+      subscriptionLastCheckedAt: null,
       preferences: defaultPreferences,
+      arePreferencesLoaded: false,
       bookmarks: [],
       reactions: {},
       interestScores: {},

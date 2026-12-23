@@ -6,6 +6,9 @@ module.exports = {
     "./features/**/*.{js,jsx,ts,tsx}",
   ],
   presets: [require("nativewind/preset")],
+  // Dark mode follows the in-app toggle. Without this, setColorScheme() throws on
+  // web and the app never gets past its error screen.
+  darkMode: "class",
   theme: {
     extend: {
       colors: {

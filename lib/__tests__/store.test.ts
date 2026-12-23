@@ -61,6 +61,12 @@ describe("bookmark management", () => {
 // ─── signOut ──────────────────────────────────────────────────────────────────
 
 describe("signOut", () => {
+  it("forgets the last subscription check, so premium is re-checked on next sign-in", () => {
+    useAppStore.setState({ isPremium: true, subscriptionLastCheckedAt: Date.now() });
+    useAppStore.getState().signOut();
+    expect(useAppStore.getState().subscriptionLastCheckedAt).toBeNull();
+  });
+
   it("resets all auth fields to their defaults", () => {
     useAppStore.setState({
       isAuthenticated: true,

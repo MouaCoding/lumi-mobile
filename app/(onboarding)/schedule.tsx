@@ -1,16 +1,18 @@
 import { useState } from "react";
-import { View, Text, Pressable, Switch, ScrollView, Alert, Platform } from "react-native";
+import { View, Text, Pressable, Switch, ScrollView, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Sun, BookOpen, Check, Clock } from "lucide-react-native";
 import DateTimePicker from "@react-native-community/datetimepicker";
-import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { COLORS } from "@/constants/theme";
 import { CHANNELS } from "@/constants/channels";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { useTimePicker, PRESET_TIMES } from "@/features/preferences/hooks/useTimePicker";
-import { persistUserPreferences } from "@/features/preferences/lib/userPreferences";
+import { completeOnboarding } from "@/features/onboarding/lib/onboardingProgress";
+import { ONBOARDING_STEP_COUNT, suggestedChannels } from "@/features/onboarding/lib/steps";
+import { rememberOnboarded } from "@/lib/onboardingCache";
+import { FormMessage } from "@/components/ui/FormMessage";
 import { ProgressBar } from "@/components/ui/ProgressBar";
 import { Button } from "@/components/ui/Button";
 import { LumiAnimation } from "@/components/LumiAnimation";
@@ -20,35 +22,27 @@ const DIGEST_TYPES = [
     icon: Sun,
     label: "Daily quick check",
     tagline: "Stay on top of what matters — in minutes.",
-    bullets: [
-      "5 AI-curated top stories from your topics",
-      "Concise summaries you can read in under 5 minutes",
-      "Delivered once a day at your chosen time",
-    ],
     valKey: "daily" as const,
   },
   {
     icon: BookOpen,
     label: "Weekly deep dive",
     tagline: "Understand the bigger picture, not just the headlines.",
-    bullets: [
-      "In-depth synthesis of the week's most important stories",
-      "Trend identification and cross-topic context",
-      "Long-form analysis with cited sources",
-    ],
     valKey: "weekly" as const,
   },
 ];
 
 export default function ScheduleScreen() {
   const router = useRouter();
-  const { userId, preferences, setPreferences } = useAppStore();
+  const { userId, preferences, setPreferences, setOnboardingComplete, setNeedsFirstDigest } =
+    useAppStore();
   const [daily, setDaily] = useState(preferences.dailyDigest);
   const [weekly, setWeekly] = useState(preferences.weeklyDeepDive);
-  const [channels, setChannels] = useState<string[]>(
-    preferences.channels.length ? preferences.channels : ["push"]
+  const [channels, setChannels] = useState<string[]>(() =>
+    suggestedChannels(preferences.channels, useAppStore.getState().onboardingStep),
   );
   const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
 
   // deferIosCommit: false — this screen has no picker-local Save button; every
@@ -73,33 +67,28 @@ export default function ScheduleScreen() {
       prev.includes(id) ? prev.filter((c) => c !== id) : [...prev, id]
     );
 
-  const handleNext = async () => {
+  const handleFinish = async () => {
     if (!daily && !weekly) {
-      Alert.alert("Choose a schedule", "Enable at least one digest type.");
+      setError("Turn on at least one digest.");
       return;
     }
     if (channels.length === 0) {
-      Alert.alert("Choose a channel", "Select at least one delivery channel.");
+      setError("Choose at least one way to get your digest.");
       return;
     }
+    setError(null);
     setSaving(true);
+    setPreferences({ dailyDigest: daily, weeklyDeepDive: weekly, deliveryTime, channels });
     try {
-      const updated = {
-        ...preferences,
-        dailyDigest: daily,
-        weeklyDeepDive: weekly,
-        deliveryTime,
-        channels,
-      };
       if (userId) {
-        await persistUserPreferences(userId, updated);
-        await supabase.from("profiles").update({ onboarding_step: 3 }).eq("id", userId);
+        await completeOnboarding(userId, useAppStore.getState().preferences);
+        rememberOnboarded(userId);
       }
-      setPreferences(updated);
-      router.push("/(onboarding)/notifications");
+      // AuthGate opens the feed, which generates the first digest itself.
+      setNeedsFirstDigest(true);
+      setOnboardingComplete(true);
     } catch {
-      Alert.alert("Error", "Could not save preferences. Please try again.");
-    } finally {
+      setError("Couldn't save your setup. Check your connection and try again.");
       setSaving(false);
     }
   };
@@ -107,7 +96,7 @@ export default function ScheduleScreen() {
   return (
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background">
       <View className="px-6 pt-6">
-        <ProgressBar step={3} totalSteps={5} />
+        <ProgressBar step={3} totalSteps={ONBOARDING_STEP_COUNT} />
       </View>
 
       <ScrollView
@@ -130,12 +119,15 @@ export default function ScheduleScreen() {
 
         {/* Digest type cards */}
         <View className="gap-3 mb-6">
-          {DIGEST_TYPES.map(({ icon: Icon, label, tagline, bullets, valKey }) => {
+          {DIGEST_TYPES.map(({ icon: Icon, label, tagline, valKey }) => {
             const val = valKey === "daily" ? daily : weekly;
             const set = valKey === "daily" ? setDaily : setWeekly;
             return (
               <Pressable
                 key={label}
+                accessibilityRole="switch"
+                accessibilityLabel={label}
+                aria-checked={val}
                 className={`rounded-2xl border p-4 active:opacity-80 ${
                   val
                     ? "bg-primary/5 dark:bg-primary/15 border-primary/30"
@@ -150,26 +142,19 @@ export default function ScheduleScreen() {
                       {label}
                     </Text>
                   </View>
-                  <Switch
-                    value={val}
-                    onValueChange={set}
-                    trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
-                    thumbColor={switchThumb}
-                  />
+                  {/* The card handles the press; a live switch inside it would
+                      toggle a second time and cancel the change on web. */}
+                  <View pointerEvents="none" importantForAccessibility="no-hide-descendants">
+                    <Switch
+                      value={val}
+                      trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
+                      thumbColor={switchThumb}
+                    />
+                  </View>
                 </View>
-                <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mb-3">
+                <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">
                   {tagline}
                 </Text>
-                <View className="gap-1.5">
-                  {bullets.map((b) => (
-                    <View key={b} className="flex-row items-start gap-2">
-                      <View className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5" />
-                      <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs flex-1 leading-relaxed">
-                        {b}
-                      </Text>
-                    </View>
-                  ))}
-                </View>
               </Pressable>
             );
           })}
@@ -184,6 +169,8 @@ export default function ScheduleScreen() {
             {PRESET_TIMES.map((t) => (
               <Pressable
                 key={t}
+                accessibilityRole="radio"
+                aria-checked={!showCustom && deliveryTime === t}
                 onPress={() => selectPresetTime(t)}
                 className={`px-4 py-2 rounded-xl border active:opacity-80 ${
                   !showCustom && deliveryTime === t
@@ -203,8 +190,8 @@ export default function ScheduleScreen() {
               </Pressable>
             ))}
 
-            {/* Custom time chip */}
-            <Pressable
+            {/* Custom time chip (the system time picker is native-only) */}
+            {Platform.OS !== "web" && <Pressable
               onPress={selectCustom}
               className={`px-4 py-2 rounded-xl border active:opacity-80 flex-row items-center gap-1.5 ${
                 showCustom
@@ -220,7 +207,7 @@ export default function ScheduleScreen() {
               >
                 {showCustom ? deliveryTime : "Custom"}
               </Text>
-            </Pressable>
+            </Pressable>}
           </View>
 
           {/* iOS inline spinner */}
@@ -259,6 +246,9 @@ export default function ScheduleScreen() {
               return (
                 <Pressable
                   key={ch.id}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel={ch.label}
+                  aria-checked={active}
                   onPress={() => toggleChannel(ch.id)}
                   className={`flex-row items-center justify-between p-4 rounded-2xl border active:opacity-80 ${
                     active
@@ -291,22 +281,25 @@ export default function ScheduleScreen() {
         </View>
       </ScrollView>
 
-      <View className="px-6 pb-8 pt-3 border-t border-border dark:border-dark-border bg-background/95 dark:bg-dark-background/95 flex-row gap-3">
+      <View className="px-6 pb-8 pt-3 border-t border-border dark:border-dark-border bg-background/95 dark:bg-dark-background/95 gap-3">
+        <FormMessage message={error} />
+        <View className="flex-row gap-3">
         <Button
           label="Back"
-          onPress={() => router.back()}
+          onPress={() => router.dismissTo("/(onboarding)/tone")}
           variant="secondary"
           disabled={saving}
           fullWidth={false}
           style={{ flex: 1 }}
         />
         <Button
-          label="Continue"
-          onPress={handleNext}
+          label="Start reading"
+          onPress={handleFinish}
           loading={saving}
           fullWidth={false}
           style={{ flex: 1 }}
         />
+        </View>
       </View>
     </SafeAreaView>
   );

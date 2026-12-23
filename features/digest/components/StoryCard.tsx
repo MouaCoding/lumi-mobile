@@ -126,7 +126,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
             </Text>
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">{timeAgo(story.published_at)}</Text>
           </View>
-          <Pressable onPress={handleBookmark} className="p-1">
+          <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1">
             <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
               <Bookmark size={16} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
             </View>
@@ -191,7 +191,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
                 </Text>
               )}
             </View>
-            <Pressable onPress={handleBookmark} className="p-1 -mr-1">
+            <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1 -mr-1">
               <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
                 <Bookmark size={20} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
               </View>
@@ -283,7 +283,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
             )}
           </View>
 
-          <Pressable onPress={handleBookmark} className="p-1 -mr-1">
+          <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1 -mr-1">
             <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
               <Bookmark size={20} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
             </View>

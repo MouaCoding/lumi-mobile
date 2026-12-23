@@ -1,3 +1,8 @@
+// Phones stream through expo/fetch; send it to the global fetch stubbed below.
+jest.mock("expo/fetch", () => ({
+  fetch: (...args: Parameters<typeof fetch>) => globalThis.fetch(...args),
+}));
+
 import { parseSSELines } from "../lib/stream-chat";
 
 // ─── parseSSELines ────────────────────────────────────────────────────────────

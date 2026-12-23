@@ -57,8 +57,34 @@ export const VALID_FORMATS = ['quick_scan', 'standard', 'deep_dive'];
 export const VALID_STYLES = ['standard', 'bites'] as const;
 export const DAYS_OF_WEEK = ['MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT', 'SUN'];
 
+const DIGEST_CONFIG_BLOCK = /```digest_config\s*\n([\s\S]*?)\n```/;
+
+export type NamedDigestSetting = 'topics' | 'tone' | 'frequency' | 'time' | 'channels' | 'style';
+
+/**
+ * Which settings a reply actually names. parseDigestConfigFromMessage fills the
+ * rest with defaults, which must not be saved over what the user already has.
+ */
+export function namedDigestSettings(content: string): Set<NamedDigestSetting> {
+  const named = new Set<NamedDigestSetting>();
+  const match = content.match(DIGEST_CONFIG_BLOCK);
+  if (!match) return named;
+  try {
+    const raw = JSON.parse(match[1]);
+    if (raw?.topics != null) named.add('topics');
+    if (raw?.tone != null) named.add('tone');
+    if (raw?.frequency != null) named.add('frequency');
+    if (raw?.schedule?.time != null) named.add('time');
+    if (raw?.notifications != null) named.add('channels');
+    if (raw?.style != null) named.add('style');
+  } catch {
+    // Not valid JSON: the parser rejects the block too, so nothing is saved.
+  }
+  return named;
+}
+
 export function parseDigestConfigFromMessage(content: string): DigestConfig | null {
-  const match = content.match(/```digest_config\s*\n([\s\S]*?)\n```/);
+  const match = content.match(DIGEST_CONFIG_BLOCK);
   if (!match) return null;
   try {
     const parsed = JSON.parse(match[1]);
@@ -90,6 +116,11 @@ export function parseDigestConfigFromMessage(content: string): DigestConfig | nu
   } catch {
     return null;
   }
+}
+
+/** Hides the machine-readable setup block, including while it's still arriving. */
+export function stripDigestConfig(content: string): string {
+  return content.replace(/```digest_config[\s\S]*?(```|$)/g, '').trim();
 }
 
 export function validateDigestConfig(config: DigestConfig, recurringEnabled?: boolean): string[] {

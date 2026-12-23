@@ -22,6 +22,9 @@ export interface GenerateOptions {
   /** Digest presentation style (RFC-013). 'bites' produces a compact ~3-min
    *  daily digest; only honored for the daily digest_type. */
   style?: "standard" | "bites";
+  /** The automatic digest right after onboarding: reuses today's digest when
+   *  one exists, and doesn't notify the topic's other subscribers. */
+  isFirstDigest?: boolean;
 }
 
 export function useGenerateDigest() {
@@ -51,7 +54,7 @@ export function useGenerateDigest() {
             user_tone: opts.tone,
             user_topics: opts.userTopics ?? topics,
             primary_topic: slug,
-            force: true,
+            force: !opts.isFirstDigest,
             style: opts.style ?? "standard",
           },
         }),
@@ -79,6 +82,7 @@ export function useGenerateDigest() {
       }
 
       succeeded++;
+      if (opts.isFirstDigest) continue;
 
       // Fire-and-forget: notify all users subscribed to this category.
       // send-digest-notification fans out via send-notification → push + in_app + email.
@@ -107,7 +111,8 @@ export function useGenerateDigest() {
     queryClient.invalidateQueries({ queryKey: [UNREAD_COUNT_QUERY_KEY] });
     queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_QUERY_KEY] });
 
-    if (succeeded === 0) {
+    // No new digest is normal the first time: today's may already exist.
+    if (succeeded === 0 && !(opts.isFirstDigest && failed === 0)) {
       setError(
         noContent > 0
           ? "No new content to digest yet — try again after the next source refresh."

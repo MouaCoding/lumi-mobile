@@ -16,13 +16,13 @@ import { useAppStore } from "@/lib/store";
 import { COLORS } from "@/constants/theme";
 
 // Animation timeline (ms)
-const ORB_ENTER_DURATION = 720;
-const LETTERS_START = 1020;
-const LETTER_STAGGER = 120;
+const ORB_ENTER_DURATION = 420;
+const LETTERS_START = 380;
+const LETTER_STAGGER = 60;
 const LETTERS_DONE = LETTERS_START + 4 * LETTER_STAGGER; // last letter has landed
-const SUBTITLE_START = LETTERS_DONE + 300;
-const FADE_OUT_DELAY_AFTER_SUBTITLE = 1280;
-const FADE_OUT_DURATION = 620;
+const SUBTITLE_START = LETTERS_DONE + 120;
+const FADE_OUT_DELAY_AFTER_SUBTITLE = 500;
+const FADE_OUT_DURATION = 300;
 // Show the "tap to continue" affordance early so the user is never stranded on
 // a stuck splash (e.g. if auth init hangs after an Expo reload).
 const HINT_DELAY = 2200;
@@ -439,7 +439,7 @@ const GLOW_SIZE = 260;
 
 const styles = StyleSheet.create({
   overlay: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 9999,
   },
   inner: {
@@ -455,7 +455,7 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   glowFill: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     alignItems: "center",
     justifyContent: "center",
   },

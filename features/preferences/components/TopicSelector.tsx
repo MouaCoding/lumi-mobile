@@ -53,6 +53,9 @@ export function TopicSelector({
           return (
             <Pressable
               key={cat.slug}
+              accessibilityRole="checkbox"
+              accessibilityLabel={cat.name}
+              aria-checked={active}
               onPress={() => toggle(cat.slug)}
               className={`flex-row items-center gap-2 px-4 py-3 rounded-2xl border ${
                 active
