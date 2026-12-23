@@ -1,7 +1,7 @@
 # Manual Launch Steps — Everything You Must Do By Hand
 
 **Date:** 2026-06-13
-**For:** Lumi Mobile (Expo SDK 55 / RN 0.83)
+**For:** Lumi Mobile (Expo SDK 58 / RN 0.88)
 **Toolchain assumed:** `npm` + `npx` (no yarn/pnpm/bun). Windows + PowerShell.
 **Companion docs:** [pre-launch-playbook.md](pre-launch-playbook.md) (deeper rationale per step) · [../security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md](../security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md)
 

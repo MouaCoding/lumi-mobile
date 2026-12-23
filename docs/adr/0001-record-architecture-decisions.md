@@ -10,7 +10,7 @@ Lumi Mobile has grown past the point where every architectural choice can be inf
 - Why Zustand is **not persisted** (cold-start re-hydrates from Supabase via `useAuth`).
 - Why `SecureStoreAdapter` chunks values > 1900 bytes (Android SecureStore cap).
 - Why `types/supabase.ts` is a manual copy rather than generated.
-- Why `react-native-css-interop` needs `scripts/patch-css-interop.js` after every install (Metro 0.83 contract change).
+- Why `react-native-css-interop` needed `scripts/patch-css-interop.js` after every install (Metro 0.83 contract change; removed 2026-12, fixed upstream).
 
 When these decisions are revisited months later, the *why* is often lost — leading to either re-litigation or accidental regression.
 

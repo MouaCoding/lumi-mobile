@@ -29,6 +29,8 @@ While verifying the happy path, the **production Hermes bundle (`expo export`, a
 
 **Fix applied:** `scripts/patch-supabase-otel.js` (run from `postinstall`) rewrites the dynamic import to `Promise.resolve(null)` in `dist/index.cjs` + `index.mjs` (the loader is optional; callers treat null as "otel not installed"). Also `metro.config.js` stubs `@opentelemetry/*` and the RevenueCat web SDK on native.
 
+**Update (2026-12-22):** fixed upstream. `@supabase/supabase-js` 2.121 no longer ships the raw `import()`, so the patch script and its `postinstall` hook were removed.
+
 **Verified:** `npx expo export --platform ios` and `--platform android` both succeed after the patch.
 
 **Watch for:** if `npm install` bumps `@supabase/supabase-js`, re-confirm the patch still matches (the script logs "no otel dynamic import found" if the pattern changed) and re-run an `expo export` smoke test. Long-term, track the upstream supabase-js issue and drop the patch when fixed.

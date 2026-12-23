@@ -30,9 +30,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 | [app/(onboarding)/_layout.tsx](../app/(onboarding)/_layout.tsx) | Onboarding stack layout |
 | [app/(onboarding)/topics.tsx](../app/(onboarding)/topics.tsx) | Pick interest categories |
 | [app/(onboarding)/tone.tsx](../app/(onboarding)/tone.tsx) | Pick digest writing tone |
-| [app/(onboarding)/schedule.tsx](../app/(onboarding)/schedule.tsx) | Pick digest delivery cadence |
-| [app/(onboarding)/notifications.tsx](../app/(onboarding)/notifications.tsx) | Request push permission |
-| [app/(onboarding)/preview.tsx](../app/(onboarding)/preview.tsx) | Show first generated digest preview; completes onboarding |
+| [app/(onboarding)/schedule.tsx](../app/(onboarding)/schedule.tsx) | Pick digest cadence, time and channels; completes onboarding |
 
 ### (tabs) — main authenticated app
 | Path | Purpose |
@@ -98,7 +96,13 @@ AI chat: full-screen "Ask Lumi" tab and the inline digest-config chat panel.
 - [lib/stream-chat.ts](../features/chat/lib/stream-chat.ts) — SSE stream parser + fetch to `chat` edge function
 - [stores/chatStore.ts](../features/chat/stores/chatStore.ts) — Zustand-persisted chat history (AsyncStorage)
 - [components/DigestAIChat.tsx](../features/chat/components/DigestAIChat.tsx) — inline chat panel on the feed that extracts `DigestConfig`
-- **Tests:** [__tests__/stream-chat-sse.test.ts](../features/chat/__tests__/stream-chat-sse.test.ts)
+- **Tests:** [__tests__/](../features/chat/__tests__/) — stream-chat-sse, sse-parser
+
+### onboarding — [features/onboarding/](../features/onboarding/)
+- [lib/steps.ts](../features/onboarding/lib/steps.ts) — step order, `resumeRoute`
+- [lib/onboardingProgress.ts](../features/onboarding/lib/onboardingProgress.ts) — ordered background saves, `completeOnboarding`
+- [hooks/useFinishStep.ts](../features/onboarding/hooks/useFinishStep.ts) — records a finished step
+- **Tests:** [__tests__/](../features/onboarding/__tests__/) — steps, onboardingProgress
 
 ### billing — [features/billing/](../features/billing/)
 RevenueCat native IAP — the only mobile purchase path (App Store / Play Store require native IAP for digital subscriptions; Stripe was removed from mobile 2026-07, see RFC-012).
@@ -114,10 +118,12 @@ Topic/tone/schedule/channel preference editing.
 
 - [lib/userPreferences.ts](../features/preferences/lib/userPreferences.ts) — normalize + persist preferences to `user_preferences`
 - [hooks/useSavePreferences.ts](../features/preferences/hooks/useSavePreferences.ts) — optimistic save with rollback + error alert (the single facade all preference screens use)
+- [hooks/useApplyDigestConfig.ts](../features/preferences/hooks/useApplyDigestConfig.ts) — saves a digest setup found in a chat reply
+- [lib/applyDigestConfig.ts](../features/preferences/lib/applyDigestConfig.ts) — maps `DigestConfig` → preferences within the user's plan
 - [hooks/useTimePicker.ts](../features/preferences/hooks/useTimePicker.ts) — shared preset/custom delivery-time picker state machine
 - [components/TopicSelector.tsx](../features/preferences/components/TopicSelector.tsx) — multi-select topic grid (onboarding)
 - [components/ToneCard.tsx](../features/preferences/components/ToneCard.tsx) — tone option tile (onboarding)
-- **Tests:** [__tests__/userPreferences.test.ts](../features/preferences/__tests__/userPreferences.test.ts)
+- **Tests:** [__tests__/](../features/preferences/__tests__/) — userPreferences, applyDigestConfig, useApplyDigestConfig, useSavePreferences
 
 ### notifications — [features/notifications/](../features/notifications/)
 End-to-end notification system: in-app banners, push (Expo Push), realtime, badges, quiet hours + weekend mute, deep-linking.
@@ -167,7 +173,8 @@ End-to-end notification system: in-app banners, push (Expo Push), realtime, badg
 Cross-feature UI. shadcn-style primitives in `components/ui/`.
 
 ### Primitives — [components/ui/](../components/ui/)
-- [Button.tsx](../components/ui/Button.tsx), [Input.tsx](../components/ui/Input.tsx), [Card.tsx](../components/ui/Card.tsx)
+- [Button.tsx](../components/ui/Button.tsx), [Input.tsx](../components/ui/Input.tsx), [PasswordInput.tsx](../components/ui/PasswordInput.tsx), [Card.tsx](../components/ui/Card.tsx)
+- [FormMessage.tsx](../components/ui/FormMessage.tsx) — inline form error / notice
 - [Skeleton.tsx](../components/ui/Skeleton.tsx), [ProgressBar.tsx](../components/ui/ProgressBar.tsx)
 - [EmptyState.tsx](../components/ui/EmptyState.tsx), [ErrorState.tsx](../components/ui/ErrorState.tsx)
 - [SourceBadge.tsx](../components/ui/SourceBadge.tsx) — RSS-source pill
@@ -206,6 +213,10 @@ Cross-cutting modules: clients, stores, generic data helpers.
 | [store.ts](../lib/store.ts) | Zustand global state (auth, prefs, premium, bookmarks, reactions) |
 | [query-client.ts](../lib/query-client.ts) | TanStack Query client config (5min staleTime, Sentry on error) |
 | [keysetPage.ts](../lib/keysetPage.ts) | Generic keyset-pagination cursor builder (validated, shared by stories/bookmarks/digests) |
+| [dialog.ts](../lib/dialog.ts) | `showAlert` — alerts and confirmations that also work on web |
+| [submitOnEnter.ts](../lib/submitOnEnter.ts) | Props that make a multiline message box send on Enter |
+| [onboardingCache.ts](../lib/onboardingCache.ts) | Remembers on-device that a user finished onboarding (offline starts) |
+| [auth/messages.ts](../lib/auth/messages.ts) | Email check + readable auth errors |
 | [auth/googleAuth.ts](../lib/auth/googleAuth.ts) | Google OAuth (expo-auth-session) |
 | [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | Apple Sign-In |
 | [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter |
@@ -226,11 +237,14 @@ Cross-cutting modules: clients, stores, generic data helpers.
 - [e2e-journey.mjs](../scripts/e2e-journey.mjs) — **full first-run E2E journey** (`npm run e2e`): sign-up → onboarding → digest generation → feed → story detail → chat → auth-boundary probes → session lifecycle. Creates a throwaway account each run and asserts against the live backend through the app's own supabase-js client (RLS included). `--skip-ai` for a no-AI-spend structural run; `--keep` to retain rows.
 - [e2e-digest.mjs](../scripts/e2e-digest.mjs) — narrower digest-pipeline check against an existing account (needs `TEST_PASSWORD`); referenced by RFC-011's acceptance criteria. Overlaps `e2e-journey.mjs` — consolidate when RFC-011 closes.
 - [generate-assets.js](../scripts/generate-assets.js) — produces app icons/splashes
-- [patch-css-interop.js](../scripts/patch-css-interop.js) — postinstall NativeWind patch
-- [patch-supabase-otel.js](../scripts/patch-supabase-otel.js) — postinstall patch neutralizing supabase-js's optional otel dynamic import
 - [probe-auth.mjs](../scripts/probe-auth.mjs) — post-deploy check that money-spending edge functions reject unauthenticated requests (also runs on a schedule, see `.github/workflows/probe-auth.yml`)
 - [probe-functions.mjs](../scripts/probe-functions.mjs) — **full edge-function health sweep** (`npm run probe:functions`): asserts every function in its `EXPECTED` manifest is deployed, boots, and is auth-guarded. Catches the 404 / boot-failure / unguarded-200 classes no other gate sees, since the functions live in the sibling web repo. Add new functions to the manifest in the same change that deploys them.
 - [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode diffs without writing, used by the CI drift-check job
+
+## Browser E2E — [e2e/](../e2e/)
+- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts) — user journeys (`npm run e2e:web`)
+- [stand-in.mjs](../e2e/stand-in.mjs) — in-memory Supabase stand-in; checks table and column names against `types/supabase.ts`
+- [build.mjs](../e2e/build.mjs), [helpers.ts](../e2e/helpers.ts), [playwright.config.ts](../playwright.config.ts)
 
 ## Mocks — [__mocks__/](../__mocks__/)
 - [expo-secure-store.ts](../__mocks__/expo-secure-store.ts)

@@ -221,15 +221,15 @@ Edge functions trust request bodies without schema validation. Malformed input c
 
 Daily/weekly toggles, 7 preset + custom delivery times, 3 delivery channels (push, email, in-app). Persisted to `user_preferences`.
 
-### F016 — AI-Guided Notification Setup (Step 4)
-**Priority:** Should Have | **Status:** Implemented | **Complexity:** High
+### F016 — AI-Guided Setup
+**Priority:** Should Have | **Status:** Moved to chat (2026-12) | **Complexity:** High
 
-Conversational AI (streamed from `notification-ai` edge function) guides users through notification preferences. Falls back to `chat` function if `notification-ai` is not deployed.
+No longer an onboarding step: it asked for delivery channels a second time and overwrote the answer from Step 3. Telling Lumi in either chat what to follow, in what tone and when now updates the saved preferences (F040).
 
-### F017 — First Digest Preview (Step 5)
+### F017 — First Digest
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** Medium
 
-Triggers `generate-digest` non-blocking, shows loading state, displays first 5 preview stories, completes onboarding via `complete_onboarding` RPC.
+Step 3 completes onboarding via the `complete_onboarding` RPC and opens the feed straight away. The feed generates the first digest in the background, without notifying the topic's other subscribers.
 
 ### F018 — Onboarding Progress Guard
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** Low
@@ -244,7 +244,7 @@ Topics, tone, and schedule are edited inline in the settings hub (`app/(tabs)/se
 ### F020 — Onboarding Persistence / Recovery
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Low
 
-`onboarding_step` tracked on `profiles` table. AuthGate routes partially-completed users to the correct step.
+`onboarding_step` on `profiles` counts finished steps and is saved after each one. AuthGate resumes partially-completed users at the first unfinished step.
 
 ---
 

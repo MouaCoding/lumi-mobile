@@ -3,7 +3,7 @@
 Expo / React Native client for Lumi, an AI-powered personalized news digest. Shares the Supabase backend, RLS policies, and edge functions with the web app at `../`. **File index in @docs/SITEMAP.md — consult first to locate a route/component/hook before grepping.** Architecture detail in @docs/architecture.md. Feature inventory in @docs/FEATURES.md. Active RFCs in @docs/RFCs/.
 
 ## Stack
-- **App:** Expo SDK 55 · React Native 0.83 · expo-router 55 (file-based routes in `app/`) · new architecture on by default
+- **App:** Expo SDK 58 · React Native 0.88 · React 19.3 · expo-router 58 (file-based routes in `app/`) · needs Node 22.13+
 - **Styling:** NativeWind 4 (Tailwind for RN) · tokens in `tailwind.config.js` · cream/teal/copper palette
 - **State:** Zustand (global, `lib/store.ts`) · TanStack Query 5 (server) · Supabase Auth (session in `expo-secure-store`)
 - **Auth/DB:** `@supabase/supabase-js` via custom `SecureStoreAdapter` in `lib/supabase.ts` (chunks values >1900 bytes — Android SecureStore caps at ~2KB)
@@ -11,7 +11,7 @@ Expo / React Native client for Lumi, an AI-powered personalized news digest. Sha
 
 ## Commands
 ```bash
-npm install            # install deps (runs postinstall patch for react-native-css-interop)
+npm install            # install deps
 npm start              # Expo Dev Tools — QR for Expo Go
 npm run ios            # iOS simulator
 npm run android        # Android emulator
@@ -21,6 +21,7 @@ npm run typecheck      # tsc --noEmit (strict)
 npm test               # jest (single run)
 npm run test:watch     # jest --watchAll (interactive)
 npm run test:ci        # jest --ci --runInBand (CI / hooks)
+npm run e2e:web        # browser E2E: builds the web app, runs it against a local stand-in for Supabase
 ```
 Single-file test: `npx jest path/to/file.test.ts`.
 
@@ -50,6 +51,8 @@ Single-file test: `npx jest path/to/file.test.ts`.
 
 ## Testing contract
 - Unit: jest + jest-expo. Coverage is feature-local (`features/<name>/__tests__/`) plus `lib/__tests__/` and `hooks/__tests__/` for cross-cutting modules; broaden per @docs/RFCs/RFC-009-Unit-Test-Suite.md.
+- Browser E2E: `e2e/*.spec.ts` (Playwright) covers sign-up, onboarding, feed, chat and session flows without touching a real backend. Run `npx playwright install chromium` once, or set `E2E_CHANNEL=chrome` to use an installed Chrome.
+- Dialogs: use `showAlert` from `lib/dialog.ts`, never `Alert.alert` — on web that does nothing.
 - TDD rule: every bug fix lands a failing regression test first.
 - After any change set: run `npm run typecheck && npm run lint && npm run test:ci`.
 - `npm run format` / `format:check` (Prettier) are configured but not yet applied repo-wide — don't run a blanket reformat inside an unrelated change; it makes the diff unreviewable.

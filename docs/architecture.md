@@ -24,7 +24,7 @@ There is **no server in this repo**. All business logic that isn't a screen live
 
 ## 2. Route tree (`app/`)
 
-`expo-router` v55 builds the route tree from file paths.
+`expo-router` v58 builds the route tree from file paths.
 
 ```
 app/
@@ -35,13 +35,11 @@ app/
 │   ├── welcome.tsx             # Hero + Get started / Sign in CTAs
 │   ├── sign-up.tsx
 │   └── sign-in.tsx
-├── (onboarding)/               # 5-step flow; inaccessible after onboarding_completed=true
+├── (onboarding)/               # 3-step flow; inaccessible after onboarding_completed=true
 │   ├── _layout.tsx
 │   ├── topics.tsx              # Step 1 — category multi-select
 │   ├── tone.tsx                # Step 2 — AI tone selection
-│   ├── schedule.tsx            # Step 3 — daily/weekly + delivery time + channels
-│   ├── notifications.tsx       # Step 4 — AI-guided chat or manual setup
-│   └── preview.tsx             # Step 5 — first digest generation + onboarding completion
+│   └── schedule.tsx            # Step 3 — daily/weekly + delivery time + channels; completes onboarding
 ├── (tabs)/
 │   ├── _layout.tsx             # 5-tab bar
 │   ├── index.tsx               # Feed: digest summary + story list + inline AI chat toggle
@@ -80,8 +78,16 @@ app/
 2. `hooks/useAuth.ts` calls `supabase.auth.getSession()` + subscribes to `onAuthStateChange`. On every event it hydrates Zustand (`lib/store.ts`) with `userId`, `onboardingCompleted`, premium status (via `check-subscription` edge function).
 3. `<AuthGate>` reads Zustand and decides redirect:
    - Not authenticated → `/(auth)/welcome`
-   - Authenticated, onboarding incomplete → `/(onboarding)/topics`
+   - Authenticated, onboarding incomplete → the first unfinished step (`resumeRoute(onboarding_step)`)
    - Authenticated & onboarded but stuck in `(auth)` / `(onboarding)` → `/(tabs)/`
+
+The `onAuthStateChange` callback must stay synchronous: Supabase holds its auth lock while it runs and every query needs that lock, so awaiting one inside it can deadlock. Routing waits only for the profile and preferences; bookmarks, reactions, subscription and credits load afterwards.
+
+If the profile can't be loaded, `lib/onboardingCache.ts` says whether this device has seen the user finish onboarding, so an offline start doesn't send them through it again. If preferences can't be loaded, `arePreferencesLoaded` stays false and the next save fetches them first.
+
+### Onboarding
+
+Each step is saved in the background (`features/onboarding/lib/onboardingProgress.ts`), so leaving part-way resumes at the same step. The last step completes onboarding and opens the feed, which generates the first digest while today's stories are already readable.
 
 ### Session persistence — `SecureStoreAdapter`
 
@@ -101,7 +107,7 @@ All three methods (`getItem` / `setItem` / `removeItem`) must stay in sync — c
 | Auth session | Supabase JS → SecureStore | yes, via `SecureStoreAdapter` | Supabase |
 | Global app state | Zustand `lib/store.ts` | **no** | Re-derived from Supabase on cold start via `useAuth` |
 | Feature-local state | e.g. `features/notifications/stores/notificationStore.ts` | varies | Self-managed |
-| Chat state | `lib/chatStore.ts` | no | Server is canonical (RFC-005 persistence) |
+| Chat state | `features/chat/stores/chatStore.ts` | yes, AsyncStorage (last 50 messages; cleared on sign-out) | This device |
 | Server data | TanStack Query | RAM cache only | Supabase |
 
 **Why no Zustand persistence?** Avoids stale auth state on app open. Cold start delegates rehydration to `useAuth`. Trade-off: a brief un-authed flash is possible if Supabase init is slow — masked by `AppSplashScreen`.
@@ -134,7 +140,7 @@ external: OpenAI API, Stripe, RSS feeds
 
 ## 7. AI chat streaming
 
-[lib/stream-chat.ts](../lib/stream-chat.ts) handles SSE from edge functions:
+[features/chat/lib/stream-chat.ts](../features/chat/lib/stream-chat.ts) handles SSE from edge functions. Phones use `expo/fetch`, because React Native's own `fetch` can't stream a response:
 
 1. `fetch` with `Authorization: Bearer <session?.access_token ?? anonKey>`.
 2. `resp.body.getReader()` to consume chunks; fall back to `resp.text()` if body is unavailable (older Android).
