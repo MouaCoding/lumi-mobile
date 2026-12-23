@@ -205,15 +205,15 @@ async function phase2AuthSync() {
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// PHASE 3 — Onboarding steps 1-4
+// PHASE 3 — Onboarding steps 1-3
 // ═════════════════════════════════════════════════════════════════════════════
 async function phase3Onboarding() {
-  phase(3, "Onboarding topics → tone → schedule → notifications");
+  phase(3, "Onboarding topics → tone → schedule");
 
-  info("Step 1 topics + Step 2 tone are local-only (Zustand) — no DB write by design");
+  info("Each step saves the whole preferences row in the background, then onboarding_step");
   info(`  topics=[${ONBOARDING_TOPICS.join(", ")}]  tone=${ONBOARDING_TONE}`);
 
-  // Step 3 — schedule.tsx:95 → persistUserPreferences (userPreferences.ts:71)
+  // features/onboarding/lib/onboardingProgress.ts → persistUserPreferences
   const payload = {
     user_id: ctx.userId,
     selected_topics: ONBOARDING_TOPICS,
@@ -231,21 +231,14 @@ async function phase3Onboarding() {
     fail("persistUserPreferences upsert", short(w.error.message));
     return false;
   }
-  pass("Step 3 schedule — user_preferences upserted");
+  pass("user_preferences upserted");
 
-  const s3 = await supabase.from("profiles").update({ onboarding_step: 3 }).eq("id", ctx.userId);
-  s3.error ? fail("profiles.onboarding_step=3", short(s3.error.message)) : pass("profiles.onboarding_step = 3");
+  for (const step of [1, 2]) {
+    const r = await supabase.from("profiles").update({ onboarding_step: step }).eq("id", ctx.userId);
+    r.error ? fail(`profiles.onboarding_step=${step}`, short(r.error.message)) : pass(`profiles.onboarding_step = ${step}`);
+  }
 
-  // Step 4 — notifications.tsx:146
-  const n = await supabase
-    .from("user_preferences")
-    .upsert({ user_id: ctx.userId, delivery_channels: ["push", "email"] }, { onConflict: "user_id" });
-  n.error ? fail("Step 4 channels upsert", short(n.error.message)) : pass("Step 4 notifications — delivery_channels upserted");
-
-  const s4 = await supabase.from("profiles").update({ onboarding_step: 4 }).eq("id", ctx.userId);
-  s4.error ? fail("profiles.onboarding_step=4", short(s4.error.message)) : pass("profiles.onboarding_step = 4");
-
-  // Read back — verifies the notifications.tsx partial upsert didn't wipe step-3 columns
+  // Read back what a returning user would resume with
   const rb = await supabase.from("user_preferences").select("*").eq("user_id", ctx.userId).maybeSingle();
   if (rb.error || !rb.data) {
     fail("preferences read-back", short(rb.error?.message ?? "no row"));
@@ -257,16 +250,16 @@ async function phase3Onboarding() {
     `topics=[${p.selected_topics}] tone=${p.selected_tone} time=${p.delivery_time} channels=[${p.delivery_channels}] style=${p.digest_style}`,
   );
   if (!p.selected_topics?.length || !p.selected_tone) {
-    fail("Partial upsert wiped step-3 data", "notifications.tsx:146 upsert without the other columns clobbered topics/tone");
+    fail("Preferences incomplete", "topics or tone missing after the upsert");
   }
   return true;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// PHASE 4 — Preview screen: generate first digest   (app/(onboarding)/preview.tsx:46)
+// PHASE 4 — Feed: generate first digest   (useGenerateDigest.ts, isFirstDigest)
 // ═════════════════════════════════════════════════════════════════════════════
 async function phase4GenerateDigest() {
-  phase(4, "First digest generation  (app/(onboarding)/preview.tsx:46)");
+  phase(4, "First digest generation  (feed, after onboarding)");
 
   const firstTopic = ONBOARDING_TOPICS[0];
   info(`invoke generate-digest { category_slug: "${firstTopic}", digest_type: "daily", user_tone: "${ONBOARDING_TONE}" }`);
@@ -286,7 +279,7 @@ async function phase4GenerateDigest() {
     if (gen.data?.digest_id) ctx.digestId = gen.data.digest_id;
   }
 
-  // preview.tsx:54-61
+  // The feed's "Today's Signal" section
   const dg = await supabase
     .from("digests")
     .select("id, top_summary, category_slug")
@@ -301,16 +294,16 @@ async function phase4GenerateDigest() {
     return false;
   }
   if (!dg.data.length) {
-    fail("No published digest for the user's first topic", "Preview screen would render the 'digest is being prepared' empty state");
+    fail("No published digest for the user's first topic", "The feed would show no Today's Signal section");
     return false;
   }
 
   ctx.digestId = dg.data[0].id;
   pass(`Latest published "${firstTopic}" digest found`, `id ${ctx.digestId}`);
   if (dg.data[0].top_summary) info(`summary: "${short(dg.data[0].top_summary, 160)}"`);
-  else warn("digest.top_summary is null", "Preview's summary card renders nothing");
+  else warn("digest.top_summary is null", "The feed's Today's Signal section renders nothing");
 
-  // preview.tsx:66-71
+  // Stories linked to the digest (app/digest/[id].tsx)
   const ds = await supabase
     .from("digest_stories")
     .select("story:stories(id, title, summary, category_slug, read_time_minutes)")
@@ -324,20 +317,20 @@ async function phase4GenerateDigest() {
   }
   const stories = ds.data.map((r) => r.story).filter(Boolean).flat();
   if (!stories.length) {
-    fail("Digest has no linked stories", "Preview renders the EmptyState (preview.tsx:241)");
+    fail("Digest has no linked stories", "The digest screen would be empty");
     return false;
   }
   ctx.storyId = stories[0].id;
-  pass(`Preview shows ${stories.length} stories`);
+  pass(`Digest links ${stories.length} stories`);
   stories.forEach((s) => info(`  • [${s.category_slug}] ${short(s.title, 78)} (${s.read_time_minutes ?? "?"} min)`));
   return true;
 }
 
 // ═════════════════════════════════════════════════════════════════════════════
-// PHASE 5 — Complete onboarding   (app/(onboarding)/preview.tsx:98)
+// PHASE 5 — Complete onboarding   (features/onboarding/lib/onboardingProgress.ts)
 // ═════════════════════════════════════════════════════════════════════════════
 async function phase5CompleteOnboarding() {
-  phase(5, "complete_onboarding RPC  (app/(onboarding)/preview.tsx:98)");
+  phase(5, "complete_onboarding RPC  (features/onboarding/lib/onboardingProgress.ts)");
 
   const rpc = await supabase.rpc("complete_onboarding", {
     _topics: ONBOARDING_TOPICS,
@@ -351,8 +344,8 @@ async function phase5CompleteOnboarding() {
   });
 
   if (rpc.error) {
-    warn("complete_onboarding RPC failed → fallback path (preview.tsx:112)", short(rpc.error.message));
-    const fb = await supabase.from("profiles").update({ onboarding_completed: true, onboarding_step: 5 }).eq("id", ctx.userId);
+    warn("complete_onboarding RPC failed → fallback path", short(rpc.error.message));
+    const fb = await supabase.from("profiles").update({ onboarding_completed: true, onboarding_step: 3 }).eq("id", ctx.userId);
     fb.error ? fail("fallback profile update", short(fb.error.message)) : pass("Fallback profile update succeeded");
   } else {
     pass("complete_onboarding RPC succeeded");
@@ -788,7 +781,8 @@ async function main() {
   // read/write structural checks and are always safe to run.
   const aiPhases = new Set([phase4GenerateDigest, phase8Chat, phase9ManualGenerate]);
   const steps = [
-    phase2AuthSync, phase3Onboarding, phase4GenerateDigest, phase5CompleteOnboarding,
+    // Onboarding finishes before the first digest is generated, as in the app.
+    phase2AuthSync, phase3Onboarding, phase5CompleteOnboarding, phase4GenerateDigest,
     phase6Feed, phase7StoryDetail, phase8Chat, phase9ManualGenerate,
     phase10AuthBoundary, phase11SessionLifecycle,
   ].filter((s) => !(SKIP_AI && aiPhases.has(s)));
