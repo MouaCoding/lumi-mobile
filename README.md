@@ -6,8 +6,8 @@ For workflow, rules, and architecture, start with [CLAUDE.md](CLAUDE.md), [CONTR
 
 ## Stack
 
-- **Expo SDK 58** + **React Native 0.88** (new architecture enabled; needs Node 22.13+)
-- **expo-router 58** — file-based routing in `app/`
+- **Expo SDK 59** + **React Native 0.89** (new architecture enabled; needs Node 22.13+)
+- **expo-router 59** — file-based routing in `app/`
 - **NativeWind 4** + **Tailwind 3** — design tokens in `tailwind.config.js`
 - **Supabase JS** with custom `SecureStoreAdapter` (chunks JWTs >1900 bytes for Android)
 - **TanStack Query 5** — server state and caching

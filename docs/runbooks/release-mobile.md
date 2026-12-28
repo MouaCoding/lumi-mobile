@@ -4,7 +4,7 @@
 **Pre-reqs:** Paid Apple Developer + Google Play Console accounts, an Expo (EAS) account, repo access, secrets for Supabase / Stripe / Sentry / push notifications.
 **Estimated time:** First-time setup 4–8 hours (mostly waiting on Apple/Google reviews). Subsequent releases 30–60 min plus review wait.
 
-This runbook is the canonical path from a green `main` branch to a live store listing. Lumi Mobile is an Expo SDK 58 app (see [package.json](../../package.json) and [app.config.ts](../../app.config.ts)), so we deploy via **EAS Build** (compiles native binaries in the cloud) and **EAS Submit** (uploads them to the stores).
+This runbook is the canonical path from a green `main` branch to a live store listing. Lumi Mobile is an Expo SDK 59 app (see [package.json](../../package.json) and [app.config.ts](../../app.config.ts)), so we deploy via **EAS Build** (compiles native binaries in the cloud) and **EAS Submit** (uploads them to the stores).
 
 ---
 
