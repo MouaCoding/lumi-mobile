@@ -2,7 +2,7 @@
  * Regenerates types/supabase.ts from the live Supabase schema.
  *
  *   npm run gen:types            # overwrite types/supabase.ts
- *   npm run gen:types -- --check # generate to a temp file and diff; exit 1 on drift
+ *   npm run gen:types -- --check # print what differs from the live schema; exit 1 on drift
  *
  * Requires the Supabase CLI to be authenticated (`npx supabase login`, or
  * SUPABASE_ACCESS_TOKEN set) and a project ref — either SUPABASE_PROJECT_ID env
@@ -22,7 +22,7 @@
  * That is what `npm run gen:types:check` in CI exists to prevent — do not
  * reintroduce hand edits to the generated file.
  */
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync, writeFileSync, existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -66,18 +66,27 @@ if (!generated || !generated.includes("export type Database")) {
 }
 
 if (checkOnly) {
-  const dir = mkdtempSync(join(tmpdir(), "lumi-gen-types-"));
-  const tmpFile = join(dir, "supabase.ts");
-  writeFileSync(tmpFile, generated, "utf8");
-
   const current = existsSync(OUT_PATH) ? readFileSync(OUT_PATH, "utf8") : "";
-  // Ignore the hand-patch banner comment when diffing — only real schema drift matters.
-  const strip = (s) => s.replace(/^\/\/ \[UNVERIFIED\][\s\S]*?\n(?=export type Json)/, "");
+  // Only real schema drift matters, so ignore the hand-patch banner comment and the
+  // line endings (Git checks the file out with CRLF on Windows).
+  const normalize = (s) =>
+    s
+      .replace(/\r\n/g, "\n")
+      .replace(/^\/\/ \[UNVERIFIED\][\s\S]*?\n(?=export type Json)/, "")
+      .trim() + "\n";
+  const committed = normalize(current);
+  const live = normalize(generated);
 
-  const drifted = strip(current).trim() !== strip(generated).trim();
-  rmSync(dir, { recursive: true, force: true });
+  if (committed !== live) {
+    const dir = mkdtempSync(join(tmpdir(), "lumi-gen-types-"));
+    writeFileSync(join(dir, "committed.ts"), committed, "utf8");
+    writeFileSync(join(dir, "live.ts"), live, "utf8");
+    spawnSync("git", ["diff", "--no-index", "--no-color", "committed.ts", "live.ts"], {
+      cwd: dir,
+      stdio: "inherit",
+    });
+    rmSync(dir, { recursive: true, force: true });
 
-  if (drifted) {
     console.error(
       "[gen:types] types/supabase.ts is out of date with the live schema. " +
         "Run `npm run gen:types` locally and commit the result.",

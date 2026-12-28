@@ -263,7 +263,7 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 - [generate-assets.js](../scripts/generate-assets.js) — produces placeholder app icons (the splash image is Lumi, from `animations/lumi`)
 - [probe-auth.mjs](../scripts/probe-auth.mjs) — post-deploy check that money-spending edge functions reject unauthenticated requests (also runs on a schedule, see `.github/workflows/probe-auth.yml`)
 - [probe-functions.mjs](../scripts/probe-functions.mjs) — **full edge-function health sweep** (`npm run probe:functions`): asserts every function in its `EXPECTED` manifest is deployed, boots, and is auth-guarded. Catches the 404 / boot-failure / unguarded-200 classes no other gate sees, since the functions live in the sibling web repo. Add new functions to the manifest in the same change that deploys them.
-- [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode diffs without writing, used by the CI drift-check job
+- [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode prints what differs without writing, used by the CI drift-check job. Tests in [__tests__/](../scripts/__tests__/)
 
 ## Browser E2E — [e2e/](../e2e/)
 - [onboarding.spec.ts](../e2e/onboarding.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
