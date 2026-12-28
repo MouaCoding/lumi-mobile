@@ -2,7 +2,8 @@ import { useRef, useState, type ComponentRef } from "react";
 import { View, Text, Pressable, KeyboardAvoidingView, ScrollView, type TextInput } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft } from "lucide-react-native";
+import { ArrowLeft } from "@/components/icons";
+import { LumiAnimation } from "@/components/LumiAnimation";
 import { supabase } from "@/lib/supabase";
 import { authErrorMessage, isValidEmail } from "@/lib/auth/messages";
 import { Input } from "@/components/ui/Input";
@@ -20,6 +21,7 @@ export default function SignInScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   const passwordRef = useRef<ComponentRef<typeof TextInput>>(null);
+  const [isTypingPassword, setIsTypingPassword] = useState(false);
   const { iconMuted } = useThemeColors();
 
   const resetMessages = () => {
@@ -73,17 +75,23 @@ export default function SignInScreen() {
         >
           <View className="pt-6 pb-8">
             <Link href="/(auth)/welcome" dismissTo asChild>
-              <Pressable accessibilityRole="button" className="mb-6 flex-row items-center gap-1 self-start">
-                <ArrowLeft size={16} color={iconMuted} />
+              <Pressable accessibilityRole="button" hitSlop={12} className="mb-4 flex-row items-center gap-1 self-start active:opacity-70">
+                <ArrowLeft size={18} color={iconMuted} />
                 <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">Back</Text>
               </Pressable>
             </Link>
-            <Text className="text-3xl font-display text-primary dark:text-dark-foreground">
-              Welcome back
-            </Text>
-            <Text className="text-muted-foreground dark:text-dark-muted-foreground mt-1 text-sm">
-              Sign in to continue your daily ritual.
-            </Text>
+            <View className="flex-row items-center gap-3">
+              <View className="flex-1">
+                <Text className="text-3xl font-display text-primary dark:text-dark-foreground">
+                  Welcome back
+                </Text>
+                <Text className="text-muted-foreground dark:text-dark-muted-foreground mt-1 text-sm">
+                  Sign in to read today&apos;s digest.
+                </Text>
+              </View>
+              {/* Lumi covers its eyes while you type your password. */}
+              <LumiAnimation state={isTypingPassword ? "shy" : "hello"} size={104} />
+            </View>
           </View>
 
           <View className="gap-4">
@@ -108,6 +116,8 @@ export default function SignInScreen() {
               label="Password"
               value={password}
               onChangeText={setPassword}
+              onFocus={() => setIsTypingPassword(true)}
+              onBlur={() => setIsTypingPassword(false)}
               autoComplete="current-password"
               textContentType="password"
               error={passwordError}

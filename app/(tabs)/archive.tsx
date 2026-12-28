@@ -1,6 +1,8 @@
 import { View, Text, FlatList, Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import { Archive, Sun, ChevronRight, BookOpen } from "lucide-react-native";
+import { BookOpen, CaretRight, SunHorizon } from "@/components/icons";
+import { Appear } from "@/components/Motion";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { useAppStore } from "@/lib/store";
 import { useDigestsInfinite, type DigestArchiveRow } from "@/features/digest/hooks/useDigests";
 import { CATEGORIES, type CategorySlug } from "@/constants/categories";
@@ -8,11 +10,13 @@ import { SHADOWS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { SkeletonCard } from "@/features/digest/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { EndNote } from "@/components/ui/EndNote";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
 function DigestRow({ item }: { item: DigestArchiveRow }) {
   const router = useRouter();
-  const { iconMuted, iconAccent } = useThemeColors();
+  const { iconMuted } = useThemeColors();
   const cat = CATEGORIES.find((c) => c.slug === item.category_slug);
   const dateLabel = item.digest_date
     ? new Date(item.digest_date + "T00:00:00").toLocaleDateString("en-US", {
@@ -30,10 +34,7 @@ function DigestRow({ item }: { item: DigestArchiveRow }) {
       onPress={() => router.push({ pathname: "/digest/[id]" as never, params: { id: item.id } })}
     >
       <View className="w-12 h-12 rounded-xl bg-muted dark:bg-dark-muted items-center justify-center flex-shrink-0">
-        {isWeekly
-          ? <BookOpen size={24} color={iconMuted} />
-          : <Sun size={24} color={iconAccent} />
-        }
+        <TwoToneIcon icon={isWeekly ? BookOpen : SunHorizon} size={26} />
       </View>
 
       <View className="flex-1 min-w-0">
@@ -44,7 +45,10 @@ function DigestRow({ item }: { item: DigestArchiveRow }) {
             </Text>
           </View>
           {cat && (
-            <Text className="text-muted-foreground text-xs">{cat.emoji} {cat.name}</Text>
+            <View className="flex-row items-center gap-1">
+              <TwoToneIcon icon={cat.icon} size={14} />
+              <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">{cat.name}</Text>
+            </View>
           )}
         </View>
         {dateLabel && (
@@ -62,7 +66,7 @@ function DigestRow({ item }: { item: DigestArchiveRow }) {
         )}
       </View>
 
-      <ChevronRight size={18} color={iconMuted} />
+      <CaretRight size={18} color={iconMuted} />
     </Pressable>
   );
 }
@@ -83,10 +87,11 @@ export default function ArchiveScreen() {
 
   return (
     <View className="flex-1 bg-background dark:bg-dark-background">
-      <View className="px-5 pt-6 pb-4">
-        <Text className="text-3xl font-display text-primary dark:text-dark-foreground">Archive</Text>
-        <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-1">Your digest history</Text>
-      </View>
+      <PageHeader
+        title="Archive"
+        subtitle="Your digest history"
+        lumi={allDigests.length > 0 ? "reading" : undefined}
+      />
 
       {isLoading ? (
         <View className="pt-2">
@@ -98,7 +103,11 @@ export default function ArchiveScreen() {
         <FlatList
           data={allDigests}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <DigestRow item={item} />}
+          renderItem={({ item, index }) => (
+            <Appear index={index} once={`archive-${item.id}`}>
+              <DigestRow item={item} />
+            </Appear>
+          )}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6 pt-2"
           onEndReached={() => {
@@ -109,18 +118,13 @@ export default function ArchiveScreen() {
             isFetchingNextPage
               ? <PageLoadingSpinner />
               : !hasNextPage && allDigests.length > 0
-              ? (
-                <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs text-center py-4">
-                  You&apos;ve seen all your digests
-                </Text>
-              )
+              ? <EndNote message="You've seen all your digests" lumi="sleepy" />
               : undefined
           }
           ListEmptyComponent={
             <EmptyState
-              icon={Archive}
-              title="No archived digests yet"
-              subtitle="Your digests will appear here after they are generated."
+              title="No past digests yet"
+              subtitle="Each new digest is kept here so you can read it again."
             />
           }
         />

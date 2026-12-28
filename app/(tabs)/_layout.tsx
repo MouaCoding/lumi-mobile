@@ -1,20 +1,26 @@
-import { ComponentType } from "react";
 import { View, Text } from "react-native";
 import { Tabs } from "expo-router";
-import { Newspaper, MessageCircle, CalendarDays, BookMarked, SlidersHorizontal } from "lucide-react-native";
+import {
+  BookmarkSimple,
+  CalendarDots,
+  ChatCircle,
+  Newspaper,
+  SlidersHorizontal,
+  type AppIcon,
+} from "@/components/icons";
+import { Pop } from "@/components/Motion";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { TopNavBar } from "@/components/ui/TopNavBar";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { COLORS } from "@/constants/theme";
-
-type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 function TabIcon({
   icon: Icon,
   label,
   focused,
 }: {
-  icon: IconComponent;
+  icon: AppIcon;
   label: string;
   focused: boolean;
 }) {
@@ -22,7 +28,9 @@ function TabIcon({
   const color = focused ? iconPrimary : iconMuted;
   return (
     <View className="w-full items-center gap-0.5 pt-1">
-      <Icon size={22} color={color} strokeWidth={focused ? 2.5 : 2} />
+      <Pop when={focused}>
+        <Icon size={24} color={color} weight={focused ? "fill" : "regular"} />
+      </Pop>
       <Text
         className={`text-xs font-medium ${
           focused ? "text-primary dark:text-dark-foreground" : "text-muted-foreground dark:text-dark-muted-foreground"
@@ -37,8 +45,9 @@ function TabIcon({
 export default function TabLayout() {
   const { isDarkMode, border } = useThemeColors();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReduceMotion();
 
-  // Tab bar height: icon (22) + gap (2) + label (~14) + top padding (4) ≈ 48.
+  // Tab bar height: icon (24) + gap (2) + label (~14) + top padding (4) ≈ 48.
   // Add a touch of breathing room, plus the device's bottom safe-area inset
   // (home indicator on iOS, gesture bar on Android). 8px is the minimum bottom
   // padding when there is no inset, so the icons never sit flush with the edge.
@@ -52,6 +61,8 @@ export default function TabLayout() {
         safeAreaInsets={{ bottom: 0 }}
         screenOptions={{
           headerShown: false,
+          // Slides a little towards the tab you picked.
+          animation: reduceMotion ? "none" : "shift",
           tabBarStyle: {
             backgroundColor: isDarkMode ? COLORS.darkCard : COLORS.background,
             borderTopColor: border,
@@ -79,7 +90,7 @@ export default function TabLayout() {
           name="chat"
           options={{
             tabBarIcon: ({ focused }) => (
-              <TabIcon icon={MessageCircle} label="Chat" focused={focused} />
+              <TabIcon icon={ChatCircle} label="Chat" focused={focused} />
             ),
           }}
         />
@@ -87,7 +98,7 @@ export default function TabLayout() {
           name="archive"
           options={{
             tabBarIcon: ({ focused }) => (
-              <TabIcon icon={CalendarDays} label="Archive" focused={focused} />
+              <TabIcon icon={CalendarDots} label="Archive" focused={focused} />
             ),
           }}
         />
@@ -95,7 +106,7 @@ export default function TabLayout() {
           name="library"
           options={{
             tabBarIcon: ({ focused }) => (
-              <TabIcon icon={BookMarked} label="Saved" focused={focused} />
+              <TabIcon icon={BookmarkSimple} label="Saved" focused={focused} />
             ),
           }}
         />

@@ -1,40 +1,39 @@
-import { ComponentType, useState, useEffect } from "react";
+import { useState, useEffect } from "react";
 import { View, Text, Pressable, Platform, ScrollView } from "react-native";
 import { showAlert } from "@/lib/dialog";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { BookOpen, Sparkles, Clock } from "lucide-react-native";
+import { Coffee, Newspaper, Tag, type AppIcon } from "@/components/icons";
+import { GoogleLogo } from "@/components/GoogleLogo";
 import * as AppleAuthentication from "expo-apple-authentication";
 import * as Haptics from "expo-haptics";
 
 import { LumiAnimation } from "@/components/LumiAnimation";
+import { Appear } from "@/components/Motion";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { Button } from "@/components/ui/Button";
-import { useThemeColors } from "@/hooks/useThemeColors";
 import { signInWithGoogle } from "@/lib/auth/googleAuth";
 import { signInWithApple } from "@/lib/auth/appleAuth";
 
-type IconComponent = ComponentType<{ size?: number; color?: string }>;
-
-const VALUE_PROPS: { icon: IconComponent; title: string; body: string }[] = [
+const VALUE_PROPS: { icon: AppIcon; title: string; body: string }[] = [
   {
-    icon: BookOpen,
+    icon: Tag,
     title: "Pick your topics",
     body: "Choose from tech, climate, markets, culture, and more. We track only verified, reputable sources.",
   },
   {
-    icon: Sparkles,
+    icon: Newspaper,
     title: "AI does the reading",
-    body: "We scan thousands of articles daily and distil the signal from the noise into a clear, cited briefing.",
+    body: "Lumi goes through thousands of articles a day and writes you a short briefing with its sources.",
   },
   {
-    icon: Clock,
+    icon: Coffee,
     title: "Read in 5 minutes",
-    body: "Your digest arrives at the time you choose, every day — focused, ad-free, and worth your attention.",
+    body: "Your digest arrives at the time you choose. No ads.",
   },
 ];
 
 export default function WelcomeScreen() {
-  const { iconPrimary } = useThemeColors();
   const [isGoogleLoading, setIsGoogleLoading] = useState(false);
   const [isAppleLoading, setIsAppleLoading] = useState(false);
   const [appleAvailable, setAppleAvailable] = useState(false);
@@ -53,7 +52,7 @@ export default function WelcomeScreen() {
     } catch (err: unknown) {
       const message = err instanceof Error ? err.message : "Unknown error";
       if (message !== "User cancelled") {
-        showAlert("Sign in failed", "Could not sign in with Google. Please try again.");
+        showAlert("danger", "Google sign-in didn't work", "Please try again, or use your email instead.");
       }
     } finally {
       setIsGoogleLoading(false);
@@ -67,7 +66,7 @@ export default function WelcomeScreen() {
     } catch (err: unknown) {
       const code = (err as { code?: string })?.code;
       if (code !== "ERR_REQUEST_CANCELED") {
-        showAlert("Sign in failed", "Could not sign in with Apple. Please try again.");
+        showAlert("danger", "Apple sign-in didn't work", "Please try again, or use your email instead.");
       }
     } finally {
       setIsAppleLoading(false);
@@ -84,9 +83,9 @@ export default function WelcomeScreen() {
       >
         {/* Hero */}
         <View className="items-center mb-8">
-          <LumiAnimation state="glow" size={88} />
+          <LumiAnimation state="happy" size={144} />
 
-          <View className="items-center gap-2 mt-6">
+          <View className="items-center gap-2 mt-2">
             <Text className="text-5xl font-display text-primary dark:text-dark-foreground text-center leading-tight">
               Lumi
             </Text>
@@ -94,20 +93,21 @@ export default function WelcomeScreen() {
               Stay informed,{"\n"}without the noise.
             </Text>
             <Text className="text-sm text-muted-foreground dark:text-dark-muted-foreground text-center max-w-xs mt-1">
-              Your personalized news digest — clear, cited, and done in 5 minutes.
+              A short news digest on your topics, with sources. About 5 minutes to read.
             </Text>
           </View>
         </View>
 
         {/* Value proposition cards */}
         <View className="gap-3 mb-8">
-          {VALUE_PROPS.map((step) => (
-            <View
+          {VALUE_PROPS.map((step, i) => (
+            <Appear
               key={step.title}
+              index={i + 1}
               className="flex-row items-start gap-3 bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl px-4 py-4"
             >
-              <View className="w-9 h-9 rounded-xl bg-muted dark:bg-dark-muted items-center justify-center mt-0.5">
-                <step.icon size={18} color={iconPrimary} />
+              <View className="w-10 h-10 rounded-xl bg-muted dark:bg-dark-muted items-center justify-center">
+                <TwoToneIcon icon={step.icon} size={22} />
               </View>
               <View className="flex-1 pt-0.5">
                 <Text className="text-foreground dark:text-dark-foreground font-semibold text-sm">
@@ -117,7 +117,7 @@ export default function WelcomeScreen() {
                   {step.body}
                 </Text>
               </View>
-            </View>
+            </Appear>
           ))}
         </View>
 
@@ -150,15 +150,16 @@ export default function WelcomeScreen() {
           )}
 
           {/* Colors here are Google's Sign-In branding spec (fixed white button,
-              their "G" blue, fixed dark text) — not Lumi design tokens, and
+              their logo, fixed dark text) — not Lumi design tokens, and
               intentionally don't adapt to dark mode since the button itself
               doesn't. Do not replace with COLORS.*. */}
           <Pressable
             onPress={handleGoogleSignIn}
             disabled={isGoogleLoading || isAppleLoading}
+            accessibilityRole="button"
             className="flex-row items-center justify-center gap-3 bg-white border border-border rounded-2xl h-[52px] active:opacity-70"
           >
-            <Text style={{ fontSize: 18, fontWeight: "700", color: "#4285F4" }}>G</Text>
+            <GoogleLogo size={20} />
             <Text className="text-[#374151] text-base font-medium">
               {isGoogleLoading ? "Signing in…" : "Continue with Google"}
             </Text>

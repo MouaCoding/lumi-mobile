@@ -1,36 +1,30 @@
-import { ComponentType } from "react";
-import { View, Text } from "react-native";
-import { FileText } from "lucide-react-native";
+import { Text } from "react-native";
+import { Appear } from "@/components/Motion";
+import { LumiAnimation, type LumiState } from "@/components/LumiAnimation";
 import { Button } from "./Button";
-import { useThemeColors } from "@/hooks/useThemeColors";
-
-type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
 
 interface EmptyStateProps {
-  icon?: IconComponent;
   title: string;
   subtitle?: string;
   actionLabel?: string;
   onAction?: () => void;
+  /** Lumi's mood; asleep unless there's a better fit. */
+  lumi?: LumiState;
   className?: string;
 }
 
 export function EmptyState({
-  icon: Icon = FileText,
   title,
   subtitle,
   actionLabel,
   onAction,
+  lumi = "sleepy",
   className = "",
 }: EmptyStateProps) {
-  const { iconMuted } = useThemeColors();
-
   return (
-    <View className={`items-center py-16 px-8 ${className}`}>
-      <View className="mb-4">
-        <Icon size={48} color={iconMuted} />
-      </View>
-      <Text className="text-foreground dark:text-dark-foreground font-semibold text-lg text-center mb-2">
+    <Appear className={`items-center py-10 px-8 ${className}`}>
+      <LumiAnimation state={lumi} size={140} />
+      <Text className="text-foreground dark:text-dark-foreground font-semibold text-lg text-center mt-3 mb-2">
         {title}
       </Text>
       {subtitle && (
@@ -47,6 +41,6 @@ export function EmptyState({
           fullWidth={false}
         />
       )}
-    </View>
+    </Appear>
   );
 }

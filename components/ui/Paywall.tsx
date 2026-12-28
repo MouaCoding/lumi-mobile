@@ -1,7 +1,8 @@
 import { Modal, View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import { Sparkles, Check } from "lucide-react-native";
+import { Check } from "@/components/icons";
 import { COLORS, SHADOWS } from "@/constants/theme";
+import { LumiAnimation } from "@/components/LumiAnimation";
 import { Button } from "./Button";
 
 type PaywallReason =
@@ -18,15 +19,15 @@ interface PaywallProps {
 
 const REASON_COPY: Record<PaywallReason, { headline: string; benefits: string[] }> = {
   "topic-limit": {
-    headline: "Follow more of what matters",
+    headline: "Follow more topics",
     benefits: [
       "Track up to 9 topics at once",
-      "Deeper synthesis across your interests",
+      "See how stories in your topics connect",
       "Priority source coverage",
     ],
   },
   "weekly-deep-dive": {
-    headline: "Go deeper every week",
+    headline: "Get a weekly deep dive",
     benefits: [
       "Weekly deep-dive digest with full analysis",
       "Cross-topic insights and trend tracking",
@@ -46,7 +47,7 @@ const REASON_COPY: Record<PaywallReason, { headline: string; benefits: string[] 
     benefits: [
       "Up to 9 topics · multiple delivery times",
       "Weekly deep-dive with cross-topic insights",
-      "Premium AI tones & deeper synthesis",
+      "Three more tones for your digest",
     ],
   },
 };
@@ -81,9 +82,7 @@ export function Paywall({ visible, reason = "general", onDismiss }: PaywallProps
 
           {/* Lumi mark */}
           <View className="items-center mb-5">
-            <View className="w-16 h-16 rounded-full bg-primary items-center justify-center mb-4">
-              <Sparkles size={28} color="rgba(255,255,255,0.9)" />
-            </View>
+            <LumiAnimation state="happy" size={120} />
             <Text className="text-2xl font-display text-primary dark:text-dark-foreground text-center">
               {copy.headline}
             </Text>
@@ -97,7 +96,7 @@ export function Paywall({ visible, reason = "general", onDismiss }: PaywallProps
             {copy.benefits.map((b, i) => (
               <View key={i} className="flex-row items-center gap-3">
                 <View className="w-6 h-6 rounded-full bg-success/10 items-center justify-center">
-                  <Check size={12} color={COLORS.success} />
+                  <Check size={12} weight="bold" color={COLORS.success} />
                 </View>
                 <Text className="text-foreground dark:text-dark-foreground text-sm flex-1">{b}</Text>
               </View>

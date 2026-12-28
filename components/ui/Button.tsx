@@ -1,5 +1,7 @@
 import { ActivityIndicator, Pressable, Text, ViewStyle } from "react-native";
+import Animated from "react-native-reanimated";
 import { LinearGradient } from "expo-linear-gradient";
+import { usePressScale } from "@/components/Motion";
 import { COLORS, GRADIENTS, SHADOWS } from "@/constants/theme";
 
 type ButtonVariant = "primary" | "secondary" | "ghost" | "danger" | "premium" | "icon";
@@ -43,54 +45,62 @@ export function Button({
   style,
 }: ButtonProps) {
   const isDisabled = disabled || loading;
+  const { style: pressStyle, handlers } = usePressScale();
+  const wrapperStyle = [
+    { opacity: isDisabled ? 0.5 : 1, width: fullWidth ? ("100%" as const) : undefined },
+    style,
+    pressStyle,
+  ];
 
   if (variant === "primary" || variant === "premium") {
     const gradientColors = variant === "premium" ? GRADIENTS.premium : GRADIENTS.copper;
     return (
-      <Pressable
-        onPress={onPress}
-        disabled={isDisabled}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        aria-disabled={isDisabled} aria-busy={loading}
-        style={[{ opacity: isDisabled ? 0.5 : 1, width: fullWidth ? "100%" : undefined }, style]}
-        className="active:opacity-75"
-      >
-        <LinearGradient
-          colors={gradientColors}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 0 }}
-          style={[
-            {
-              borderRadius: size === "sm" ? 12 : 16,
-              alignItems: "center",
-              justifyContent: "center",
-              flexDirection: "row",
-              gap: 8,
-            },
-            SIZE_CLASSES[size] === "py-2.5 px-4 rounded-xl"
-              ? { paddingVertical: 10, paddingHorizontal: 16 }
-              : size === "lg"
-              ? { paddingVertical: 20, paddingHorizontal: 32 }
-              : { paddingVertical: 16, paddingHorizontal: 24 },
-            SHADOWS.floating,
-          ]}
+      <Animated.View style={wrapperStyle}>
+        <Pressable
+          {...handlers}
+          onPress={onPress}
+          disabled={isDisabled}
+          accessibilityRole="button"
+          accessibilityLabel={label}
+          aria-disabled={isDisabled} aria-busy={loading}
+          className="active:opacity-75"
         >
-          {loading ? (
-            <ActivityIndicator color={COLORS.primaryForeground} size="small" />
-          ) : (
-            <>
-              {icon}
-              <Text
-                style={{ color: COLORS.primaryForeground }}
-                className={SIZE_TEXT[size]}
-              >
-                {label ?? children}
-              </Text>
-            </>
-          )}
-        </LinearGradient>
-      </Pressable>
+          <LinearGradient
+            colors={gradientColors}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 0 }}
+            style={[
+              {
+                borderRadius: size === "sm" ? 12 : 16,
+                alignItems: "center",
+                justifyContent: "center",
+                flexDirection: "row",
+                gap: 8,
+              },
+              SIZE_CLASSES[size] === "py-2.5 px-4 rounded-xl"
+                ? { paddingVertical: 10, paddingHorizontal: 16 }
+                : size === "lg"
+                ? { paddingVertical: 20, paddingHorizontal: 32 }
+                : { paddingVertical: 16, paddingHorizontal: 24 },
+              SHADOWS.floating,
+            ]}
+          >
+            {loading ? (
+              <ActivityIndicator color={COLORS.primaryForeground} size="small" />
+            ) : (
+              <>
+                {icon}
+                <Text
+                  style={{ color: COLORS.primaryForeground }}
+                  className={SIZE_TEXT[size]}
+                >
+                  {label ?? children}
+                </Text>
+              </>
+            )}
+          </LinearGradient>
+        </Pressable>
+      </Animated.View>
     );
   }
 
@@ -117,7 +127,7 @@ export function Button({
   const variantClasses: Record<string, string> = {
     secondary: "bg-muted dark:bg-dark-muted border border-border dark:border-dark-border",
     ghost: "bg-transparent",
-    danger: "bg-destructive",
+    danger: "bg-destructive-dark",
   };
 
   const variantTextColors: Record<string, string> = {
@@ -127,28 +137,30 @@ export function Button({
   };
 
   return (
-    <Pressable
-      onPress={onPress}
-      disabled={isDisabled}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      aria-disabled={isDisabled} aria-busy={loading}
-      style={[{ opacity: isDisabled ? 0.5 : 1, width: fullWidth ? "100%" : undefined }, style]}
-      className={`items-center justify-center flex-row gap-2 ${SIZE_CLASSES[size]} ${variantClasses[variant]} active:opacity-70`}
-    >
-      {loading ? (
-        <ActivityIndicator
-          color={variant === "danger" ? COLORS.destructiveForeground : COLORS.primary}
-          size="small"
-        />
-      ) : (
-        <>
-          {icon}
-          <Text className={`${SIZE_TEXT[size]} ${variantTextColors[variant]}`}>
-            {label ?? children}
-          </Text>
-        </>
-      )}
-    </Pressable>
+    <Animated.View style={wrapperStyle}>
+      <Pressable
+        {...handlers}
+        onPress={onPress}
+        disabled={isDisabled}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        aria-disabled={isDisabled} aria-busy={loading}
+        className={`items-center justify-center flex-row gap-2 ${SIZE_CLASSES[size]} ${variantClasses[variant]} active:opacity-70`}
+      >
+        {loading ? (
+          <ActivityIndicator
+            color={variant === "danger" ? COLORS.destructiveForeground : COLORS.primary}
+            size="small"
+          />
+        ) : (
+          <>
+            {icon}
+            <Text className={`${SIZE_TEXT[size]} ${variantTextColors[variant]}`}>
+              {label ?? children}
+            </Text>
+          </>
+        )}
+      </Pressable>
+    </Animated.View>
   );
 }

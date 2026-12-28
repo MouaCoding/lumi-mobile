@@ -1,9 +1,10 @@
-import { ActivityIndicator, View } from "react-native";
+import { View } from "react-native";
+import { LumiAnimation } from "@/components/LumiAnimation";
 
-export function PageLoadingSpinner() {
+export function PageLoadingSpinner({ size = 64 }: { size?: number }) {
   return (
-    <View className="py-6 items-center">
-      <ActivityIndicator size="small" color="#174145" />
+    <View className="py-4 items-center" accessible accessibilityRole="progressbar" accessibilityLabel="Loading">
+      <LumiAnimation state="loading" size={size} />
     </View>
   );
 }

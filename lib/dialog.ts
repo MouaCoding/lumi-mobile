@@ -1,28 +1,63 @@
-import { Alert, Platform, type AlertButton } from "react-native";
+import { create } from "zustand";
+
+/** What a message means. Decides Lumi's face and the colours around it. */
+export type LumiTone = "success" | "info" | "warning" | "danger";
+
+export interface DialogButton {
+  text: string;
+  style?: "cancel" | "destructive";
+  onPress?: () => void;
+}
+
+interface Toast {
+  id: number;
+  tone: LumiTone;
+  title: string;
+  message?: string;
+}
+
+interface Dialog extends Toast {
+  buttons: DialogButton[];
+}
+
+interface DialogState {
+  dialog: Dialog | null;
+  toast: Toast | null;
+}
+
+/** Drawn by components/LumiDialogHost.tsx, mounted once in app/_layout.tsx. */
+export const useDialogStore = create<DialogState>(() => ({ dialog: null, toast: null }));
+
+let nextId = 1;
 
 /**
- * Cross-platform replacement for `Alert.alert`.
+ * Shows a message with Lumi, the same way on phones and on the web. (React
+ * Native's `Alert.alert` does nothing on the web.)
  *
- * react-native-web ships `Alert.alert` as an empty function, so on web every
- * error message and every confirmation (sign out, delete account) silently did
- * nothing. Native keeps the system alert; web uses the browser's dialogs.
+ * With `buttons` it's a dialog that waits for a choice. Without them it's a
+ * message at the top of the screen: good news closes by itself, warnings and
+ * failures stay until the user closes them.
  */
-export function showAlert(title: string, message?: string, buttons?: AlertButton[]): void {
-  if (Platform.OS !== "web") {
-    Alert.alert(title, message, buttons);
-    return;
-  }
+export function showAlert(
+  tone: LumiTone,
+  title: string,
+  message?: string,
+  buttons?: DialogButton[],
+): void {
+  const content = { id: nextId++, tone, title, message };
+  if (buttons?.length) useDialogStore.setState({ dialog: { ...content, buttons } });
+  else useDialogStore.setState({ toast: content });
+}
 
-  const text = message ? `${title}\n\n${message}` : title;
-  const cancel = buttons?.find((b) => b.style === "cancel");
-  const action = buttons?.find((b) => b.style !== "cancel");
+/** Closes the dialog. Without a choice (Escape, back button) it counts as cancel. */
+export function closeDialog(choice?: DialogButton): void {
+  const { dialog } = useDialogStore.getState();
+  if (!dialog) return;
+  // Close first: the choice may open a dialog of its own.
+  useDialogStore.setState({ dialog: null });
+  (choice ?? dialog.buttons.find((b) => b.style === "cancel"))?.onPress?.();
+}
 
-  if (cancel && action) {
-    const chosen = window.confirm(text) ? action : cancel;
-    chosen.onPress?.();
-    return;
-  }
-
-  window.alert(text);
-  (action ?? cancel)?.onPress?.();
+export function dismissToast(id: number): void {
+  if (useDialogStore.getState().toast?.id === id) useDialogStore.setState({ toast: null });
 }

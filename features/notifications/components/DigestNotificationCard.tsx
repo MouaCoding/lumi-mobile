@@ -1,5 +1,6 @@
 import { Pressable, View, Text } from "react-native";
-import { Sparkles } from "lucide-react-native";
+import { Newspaper } from "@/components/icons";
+import { COLORS } from "@/constants/theme";
 import type { AppNotification } from "../types";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
@@ -25,7 +26,11 @@ export function DigestNotificationCard({
       } active:opacity-90`}
     >
       <View className="flex-row items-center gap-2 mb-2">
-        <Sparkles size={18} color={notification.read ? iconPrimary : "white"} />
+        <Newspaper
+          size={20}
+          weight="fill"
+          color={notification.read ? iconPrimary : COLORS.primaryForeground}
+        />
         <View className="flex-1">
           <Text
             className={`text-xs font-semibold uppercase tracking-wide ${

@@ -1,8 +1,9 @@
-import { View, Text, Pressable, Platform } from "react-native";
+import { View, Text, Pressable, Platform, Switch } from "react-native";
 import DateTimePicker, {
   type DateTimePickerEvent,
 } from "@react-native-community/datetimepicker";
 import { useState } from "react";
+import { useThemeColors } from "@/hooks/useThemeColors";
 import { toTimeString, formatQuietHoursLabel } from "../utils/quietHours";
 
 interface QuietHoursPickerProps {
@@ -16,6 +17,7 @@ type PickerMode = "start" | "end" | null;
 export function QuietHoursPicker({ start, end, onChange }: QuietHoursPickerProps) {
   const [activePicker, setActivePicker] = useState<PickerMode>(null);
   const enabled = Boolean(start && end);
+  const { switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
 
   function timeStringToDate(timeStr: string): Date {
     const [h, m] = timeStr.split(":").map(Number);
@@ -55,21 +57,20 @@ export function QuietHoursPicker({ start, end, onChange }: QuietHoursPickerProps
     <View>
       <View className="flex-row items-center justify-between">
         <View className="flex-1">
-          <Text className="text-sm font-medium text-primary dark:text-teal-lighter">Quiet Hours</Text>
+          <Text className="text-sm font-medium text-primary dark:text-dark-foreground">Quiet Hours</Text>
           <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground mt-0.5">
             {enabled
               ? formatQuietHoursLabel(start, end)
               : "No quiet hours set"}
           </Text>
         </View>
-        <Pressable
-          onPress={handleToggle}
-          className={`w-12 h-7 rounded-full ${enabled ? "bg-primary" : "bg-muted dark:bg-dark-muted"} justify-center`}
-        >
-          <View
-            className={`w-5 h-5 rounded-full bg-background dark:bg-dark-background mx-1 ${enabled ? "ml-6" : "ml-1"}`}
-          />
-        </Pressable>
+        <Switch
+          accessibilityLabel="Quiet Hours"
+          value={enabled}
+          onValueChange={handleToggle}
+          trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}
+          thumbColor={switchThumb}
+        />
       </View>
 
       {enabled && (

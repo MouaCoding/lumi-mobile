@@ -36,6 +36,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   plugins: [
     "expo-router",
     "expo-secure-store",
+    "expo-image",
     // Native crash reporting + source-map upload during EAS build. The DSN is
     // read at runtime from EXPO_PUBLIC_SENTRY_DSN; the upload auth token comes
     // from the SENTRY_AUTH_TOKEN EAS secret at build time.

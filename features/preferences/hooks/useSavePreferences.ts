@@ -38,7 +38,7 @@ export function useSavePreferences() {
       return true;
     } catch {
       useAppStore.getState().setPreferences(previous);
-      showAlert("Couldn't save changes", "Please check your connection and try again.");
+      showAlert("danger", "Couldn't save your changes", "Check your connection and try again.");
       return false;
     }
   }, []);

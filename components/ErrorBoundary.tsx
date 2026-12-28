@@ -1,6 +1,7 @@
 import React from "react";
 import { View, Text, Pressable } from "react-native";
 import * as Sentry from "@sentry/react-native";
+import { LumiAnimation } from "@/components/LumiAnimation";
 
 interface Props {
   children: React.ReactNode;
@@ -48,11 +49,12 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
       return (
         <View className="flex-1 items-center justify-center p-8 bg-background dark:bg-dark-background">
-          <Text className="text-xl font-semibold text-foreground dark:text-dark-foreground mb-2 text-center">
+          <LumiAnimation state="danger" size={160} />
+          <Text className="text-xl font-semibold text-foreground dark:text-dark-foreground mt-2 mb-2 text-center">
             Something went wrong
           </Text>
           <Text className="text-muted-foreground dark:text-dark-muted-foreground text-center text-sm leading-relaxed mb-6 max-w-xs">
-            Lumi encountered an unexpected error. Tap below to try again.
+            Lumi ran into a problem and couldn&apos;t show this screen.
           </Text>
           <Pressable
             className="bg-primary px-6 py-3 rounded-xl active:opacity-80"

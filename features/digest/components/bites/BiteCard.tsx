@@ -1,7 +1,9 @@
 import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ArrowUpRight } from "lucide-react-native";
+import { ArrowUpRight } from "@/components/icons";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
+import { CATEGORIES } from "@/constants/categories";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export interface BiteStory {
@@ -25,6 +27,7 @@ interface BiteCardProps {
 export function BiteCard({ story }: BiteCardProps) {
   const router = useRouter();
   const { iconMuted } = useThemeColors();
+  const topic = CATEGORIES.find((c) => c.slug === story.category_slug);
 
   // "The Gist" — prefer the first key-takeaway bullet; fall back to the summary.
   const gist = story.bullet_summary?.[0] ?? story.summary ?? "";
@@ -42,9 +45,10 @@ export function BiteCard({ story }: BiteCardProps) {
       <View className="flex-row items-start justify-between gap-2 mb-1.5">
         <View className="flex-row items-center gap-1.5 flex-1">
           {story.category_slug ? (
-            <View className="bg-accent/10 px-2 py-0.5 rounded-full">
-              <Text className="text-accent text-[10px] font-semibold uppercase tracking-wider">
-                {story.category_slug}
+            <View className="flex-row items-center gap-1.5">
+              {topic && <TwoToneIcon icon={topic.icon} size={18} />}
+              <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs font-medium uppercase tracking-wider">
+                {topic?.name ?? story.category_slug}
               </Text>
             </View>
           ) : null}

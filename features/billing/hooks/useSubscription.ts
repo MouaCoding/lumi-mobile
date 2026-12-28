@@ -26,8 +26,9 @@ export function useSubscription() {
   const purchase = async () => {
     if (!isRevenueCatAvailable()) {
       showAlert(
-        "Not available",
-        "Purchases require a development or production build, not Expo Go.",
+        "info",
+        "Purchases don't work here",
+        "They need the installed app. Expo Go and the web version can't sell subscriptions.",
       );
       return;
     }
@@ -39,7 +40,7 @@ export function useSubscription() {
       if (result.cancelled) return; // user dismissed the store sheet — silent
 
       if (!result.ok) {
-        showAlert("Purchase failed", result.error ?? "Please try again.");
+        showAlert("danger", "The purchase didn't go through", result.error ?? "Please try again.");
         return;
       }
 
@@ -48,12 +49,13 @@ export function useSubscription() {
       setPremium(result.premium);
 
       if (result.premium) {
-        showAlert("Welcome to Premium!", "Enjoy unlimited digests.");
+        showAlert("success", "You're on Premium", "Thanks for supporting Lumi. Everything is unlocked.");
       } else {
         // Purchase captured but entitlement not active yet (e.g. webhook lag).
         showAlert(
+          "info",
           "Payment received",
-          "Your subscription is being activated — premium will unlock shortly.",
+          "Premium will turn on in a minute or two.",
         );
       }
     } finally {
@@ -63,21 +65,22 @@ export function useSubscription() {
 
   const restore = async () => {
     if (!isRevenueCatAvailable()) {
-      showAlert("Not available", "Restoring purchases requires a native build.");
+      showAlert("info", "Purchases can't be restored here", "Open the installed app to restore them.");
       return;
     }
     setLoading(true);
     try {
       const premium = await restorePremium();
       if (premium === null) {
-        showAlert("Restore failed", "Could not restore purchases. Please try again.");
+        showAlert("danger", "Couldn't restore your purchases", "Please try again.");
         return;
       }
       setSubscriptionLastCheckedAt(Date.now());
       setPremium(premium);
       showAlert(
+        premium ? "success" : "info",
         premium ? "Purchases restored" : "Nothing to restore",
-        premium ? "Your Premium subscription is active." : "No active subscription was found.",
+        premium ? "You're on Premium." : "We didn't find an active subscription.",
       );
     } finally {
       setLoading(false);
@@ -90,8 +93,9 @@ export function useSubscription() {
     const opened = await openNativeSubscriptionManagement();
     if (!opened) {
       showAlert(
-        "Could not open subscription settings",
-        "Manage your subscription from the App Store / Play Store app instead.",
+        "warning",
+        "Couldn't open subscription settings",
+        "You can manage your subscription in the App Store or Play Store app.",
       );
     }
   };

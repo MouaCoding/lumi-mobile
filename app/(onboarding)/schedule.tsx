@@ -2,7 +2,8 @@ import { useState } from "react";
 import { View, Text, Pressable, Switch, ScrollView, Platform } from "react-native";
 import { useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Sun, BookOpen, Check, Clock } from "lucide-react-native";
+import { BookOpen, Clock, SunHorizon } from "@/components/icons";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useAppStore } from "@/lib/store";
 import { COLORS } from "@/constants/theme";
@@ -14,20 +15,21 @@ import { ONBOARDING_STEP_COUNT, suggestedChannels } from "@/features/onboarding/
 import { rememberOnboarded } from "@/lib/onboardingCache";
 import { FormMessage } from "@/components/ui/FormMessage";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { SelectionMark } from "@/components/ui/SelectionMark";
 import { Button } from "@/components/ui/Button";
 import { LumiAnimation } from "@/components/LumiAnimation";
 
 const DIGEST_TYPES = [
   {
-    icon: Sun,
+    icon: SunHorizon,
     label: "Daily quick check",
-    tagline: "Stay on top of what matters — in minutes.",
+    tagline: "The day's news in a few minutes.",
     valKey: "daily" as const,
   },
   {
     icon: BookOpen,
     label: "Weekly deep dive",
-    tagline: "Understand the bigger picture, not just the headlines.",
+    tagline: "One longer read on the week's biggest stories.",
     valKey: "weekly" as const,
   },
 ];
@@ -105,7 +107,7 @@ export default function ScheduleScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="pt-8 pb-4 items-center">
-          <LumiAnimation state="calm" size={64} />
+          <LumiAnimation state="reading" size={104} />
         </View>
 
         <View className="pb-6">
@@ -119,7 +121,7 @@ export default function ScheduleScreen() {
 
         {/* Digest type cards */}
         <View className="gap-3 mb-6">
-          {DIGEST_TYPES.map(({ icon: Icon, label, tagline, valKey }) => {
+          {DIGEST_TYPES.map(({ icon, label, tagline, valKey }) => {
             const val = valKey === "daily" ? daily : weekly;
             const set = valKey === "daily" ? setDaily : setWeekly;
             return (
@@ -137,7 +139,7 @@ export default function ScheduleScreen() {
               >
                 <View className="flex-row items-center justify-between mb-2">
                   <View className="flex-row items-center gap-3">
-                    <Icon size={20} color={iconPrimary} />
+                    <TwoToneIcon icon={icon} size={24} />
                     <Text className="text-foreground dark:text-dark-foreground font-semibold">
                       {label}
                     </Text>
@@ -199,7 +201,7 @@ export default function ScheduleScreen() {
                   : "bg-card dark:bg-dark-card border-border dark:border-dark-border"
               }`}
             >
-              <Clock size={13} color={showCustom ? COLORS.primaryForeground : iconPrimary} />
+              <Clock size={14} weight="bold" color={showCustom ? COLORS.primaryForeground : iconPrimary} />
               <Text
                 className={`font-medium text-sm tabular-nums ${
                   showCustom ? "text-primary-foreground" : "text-foreground dark:text-dark-foreground"
@@ -257,7 +259,7 @@ export default function ScheduleScreen() {
                   }`}
                 >
                   <View className="flex-row items-center gap-3">
-                    <ch.icon size={20} color={iconPrimary} />
+                    <TwoToneIcon icon={ch.icon} size={24} />
                     <View>
                       <Text className="text-foreground dark:text-dark-foreground font-medium">
                         {ch.label}
@@ -267,13 +269,7 @@ export default function ScheduleScreen() {
                       </Text>
                     </View>
                   </View>
-                  <View
-                    className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
-                      active ? "bg-primary border-primary" : "border-border"
-                    }`}
-                  >
-                    {active && <Check size={10} color={COLORS.cream} />}
-                  </View>
+                  <SelectionMark active={active} />
                 </Pressable>
               );
             })}

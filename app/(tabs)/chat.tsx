@@ -9,7 +9,7 @@ import {
   Platform,
 } from "react-native";
 import { showAlert } from "@/lib/dialog";
-import { Send, Sparkles, Trash2 } from "lucide-react-native";
+import { PaperPlaneTilt, Trash } from "@/components/icons";
 import * as Haptics from "expo-haptics";
 import { useChatStore, type ChatMessage } from "@/features/chat/stores/chatStore";
 import { useStreamingChat } from "@/features/chat/hooks/useStreamingChat";
@@ -17,12 +17,14 @@ import { stripDigestConfig } from "@/features/digest/types/digestConfig";
 import { useApplyDigestConfig } from "@/features/preferences/hooks/useApplyDigestConfig";
 import { submitOnEnter } from "@/lib/submitOnEnter";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
-import { LumiAnimation } from "@/components/LumiAnimation";
+import { LumiAnimation, LumiPortrait } from "@/components/LumiAnimation";
+import { Appear } from "@/components/Motion";
+import { LumiAlert } from "@/components/ui/LumiAlert";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 const WELCOME_CONTENT =
-  "Hi, I'm Lumi ✦ Ask me anything about today's news, or tell me the topics, tone or schedule you want and I'll update your digest.";
+  "Hi, I'm Lumi. Ask me anything about today's news, or tell me the topics, tone or schedule you want and I'll update your digest.";
 
 const WELCOME_ID = "lumi-welcome";
 
@@ -32,7 +34,7 @@ export default function ChatScreen() {
   const [confirmation, setConfirmation] = useState<string | null>(null);
   const scrollRef = useRef<React.ComponentRef<typeof ScrollView>>(null);
   const applyDigestConfig = useApplyDigestConfig();
-  const { iconPrimary, iconMuted, placeholder } = useThemeColors();
+  const { iconMuted, placeholder } = useThemeColors();
 
   const { send, isStreaming, error, setError } = useStreamingChat<ChatMessage>({
     messages,
@@ -80,12 +82,13 @@ export default function ChatScreen() {
 
   function handleClearHistory() {
     showAlert(
-      "Clear conversation?",
-      "This will remove all messages from this chat.",
+      "warning",
+      "Clear this chat?",
+      "All its messages will be deleted from this device.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: "Keep it", style: "cancel" },
         {
-          text: "Clear",
+          text: "Clear chat",
           style: "destructive",
           onPress: () => {
             clearHistory();
@@ -102,18 +105,17 @@ export default function ChatScreen() {
     <View className="flex-1 bg-background dark:bg-dark-background">
       {/* Header */}
       <View className="px-5 py-4 border-b border-border dark:border-dark-border flex-row items-center gap-3">
-        <Sparkles size={18} color={iconPrimary} />
         <View className="flex-1">
           <Text className="text-foreground dark:text-dark-foreground font-semibold text-base">
             Ask Lumi
           </Text>
           <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">
-            Powered by AI · grounded in trusted sources
+            AI answers can be wrong. Double-check what matters.
           </Text>
         </View>
         {messages.length > 0 && (
-          <Pressable onPress={handleClearHistory} accessibilityRole="button" accessibilityLabel="Clear conversation" className="p-1 active:opacity-70">
-            <Trash2 size={18} color={iconMuted} />
+          <Pressable onPress={handleClearHistory} accessibilityRole="button" accessibilityLabel="Clear conversation" hitSlop={8} className="p-1 active:opacity-70">
+            <Trash size={20} color={iconMuted} />
           </Pressable>
         )}
       </View>
@@ -130,14 +132,21 @@ export default function ChatScreen() {
           showsVerticalScrollIndicator={false}
           onContentSizeChange={() => scrollRef.current?.scrollToEnd({ animated: false })}
         >
+          {messages.length === 0 && (
+            <View className="items-center pt-4">
+              <LumiAnimation state="hello" size={132} />
+            </View>
+          )}
+
           {displayMessages.filter((m) => m.content !== "").map((msg) => (
-            <View
+            <Appear
               key={msg.id}
+              once={`chat-${msg.id}`}
               className={`flex-row ${msg.role === "user" ? "justify-end" : "justify-start"}`}
             >
               {msg.role === "assistant" && (
-                <View className="w-7 h-7 rounded-full bg-primary/10 items-center justify-center mr-2 mt-0.5 flex-shrink-0">
-                  <Sparkles size={12} color={COLORS.primary} />
+                <View className="mr-2 flex-shrink-0">
+                  <LumiPortrait size={30} />
                 </View>
               )}
               <View
@@ -157,34 +166,32 @@ export default function ChatScreen() {
                   {stripDigestConfig(msg.content) || "All set."}
                 </Text>
               </View>
-            </View>
+            </Appear>
           ))}
 
           {/* Streaming "Thinking…" indicator (only when no partial content yet) */}
           {isStreaming && (messages[messages.length - 1]?.content ?? "") === "" && (
-            <View className="flex-row items-center gap-3">
-              <View className="w-7 h-7 rounded-full bg-primary/10 items-center justify-center flex-shrink-0">
-                <LumiAnimation state="orb-loading" size={16} />
-              </View>
+            <Appear className="flex-row items-center gap-2">
+              <LumiAnimation state="loading" size={52} />
               <View className="bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl px-4 py-3">
                 <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm italic">
                   Thinking…
                 </Text>
               </View>
-            </View>
+            </Appear>
           )}
 
           {confirmation && (
-            <Text accessibilityLiveRegion="polite" className="text-accent text-sm font-semibold pl-9">
-              {confirmation}
-            </Text>
+            <Appear>
+              <LumiAlert tone="success" message={confirmation} />
+            </Appear>
           )}
 
           {/* Error */}
           {error && (
-            <View className="bg-red-50 dark:bg-red-950/40 border border-red-100 dark:border-red-900 rounded-xl px-4 py-3">
-              <Text className="text-red-600 dark:text-red-400 text-sm">{error}</Text>
-            </View>
+            <Appear>
+              <LumiAlert tone="danger" message={error} />
+            </Appear>
           )}
         </ScrollView>
 
@@ -207,7 +214,7 @@ export default function ChatScreen() {
             accessibilityRole="button"
             accessibilityLabel="Send"
           >
-            <Send size={18} color={COLORS.primaryForeground} />
+            <PaperPlaneTilt size={20} weight="fill" color={COLORS.primaryForeground} />
           </Pressable>
         </View>
       </KeyboardAvoidingView>

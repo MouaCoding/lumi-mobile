@@ -1,7 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
 import * as Haptics from "expo-haptics";
-import { ChevronRight } from "lucide-react-native";
+import { CaretRight } from "@/components/icons";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import type { BiteStory } from "./BiteCard";
 
@@ -42,7 +42,7 @@ export function QuickBites({ items }: QuickBitesProps) {
             >
               {story.title}
             </Text>
-            <ChevronRight size={16} color={iconMuted} />
+            <CaretRight size={16} color={iconMuted} />
           </Pressable>
         ))}
       </View>

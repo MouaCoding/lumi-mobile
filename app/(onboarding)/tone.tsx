@@ -9,6 +9,7 @@ import { ToneCard } from "@/features/preferences/components/ToneCard";
 import { useFinishStep } from "@/features/onboarding/hooks/useFinishStep";
 import { ONBOARDING_STEP_COUNT } from "@/features/onboarding/lib/steps";
 import { LumiAnimation } from "@/components/LumiAnimation";
+import { TONES } from "@/constants/tones";
 
 export default function ToneScreen() {
   const router = useRouter();
@@ -34,7 +35,7 @@ export default function ToneScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="pt-8 pb-4 items-center">
-          <LumiAnimation state="info" size={64} />
+          <LumiAnimation state={TONES.find((t) => t.key === selected)?.lumi ?? "hello"} size={104} />
         </View>
 
         <View className="pb-6">

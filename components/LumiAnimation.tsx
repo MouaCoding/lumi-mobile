@@ -1,149 +1,81 @@
-import { useEffect, useRef } from "react";
-import { Animated, View } from "react-native";
-import { Sparkles } from "lucide-react-native";
-import { COLORS } from "@/constants/theme";
+import { useEffect, useState } from "react";
+import { View } from "react-native";
+import { Image } from "expo-image";
+import { MOTION } from "@/constants/theme";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 
-export type LumiState =
-  | "calm"
-  | "glow"
-  | "success"
-  | "info"
-  | "search-info"
-  | "orb-loading";
+// Rendered from animations/lumi (see its README). Metro needs literal paths.
+const ART = {
+  calm: [require("@/assets/lumi/calm.webp"), require("@/assets/lumi/calm-still.webp")],
+  hello: [require("@/assets/lumi/hello.webp"), require("@/assets/lumi/hello-still.webp")],
+  happy: [require("@/assets/lumi/happy.webp"), require("@/assets/lumi/happy-still.webp")],
+  success: [require("@/assets/lumi/success.webp"), require("@/assets/lumi/success-still.webp")],
+  info: [require("@/assets/lumi/info.webp"), require("@/assets/lumi/info-still.webp")],
+  warning: [require("@/assets/lumi/warning.webp"), require("@/assets/lumi/warning-still.webp")],
+  danger: [require("@/assets/lumi/danger.webp"), require("@/assets/lumi/danger-still.webp")],
+  loading: [require("@/assets/lumi/loading.webp"), require("@/assets/lumi/loading-still.webp")],
+  bite: [require("@/assets/lumi/bite.webp"), require("@/assets/lumi/bite-still.webp")],
+  sleepy: [require("@/assets/lumi/sleepy.webp"), require("@/assets/lumi/sleepy-still.webp")],
+  reading: [require("@/assets/lumi/reading.webp"), require("@/assets/lumi/reading-still.webp")],
+  shy: [require("@/assets/lumi/shy.webp"), require("@/assets/lumi/shy-still.webp")],
+  love: [require("@/assets/lumi/love.webp"), require("@/assets/lumi/love-still.webp")],
+  wow: [require("@/assets/lumi/wow.webp"), require("@/assets/lumi/wow-still.webp")],
+  idea: [require("@/assets/lumi/idea.webp"), require("@/assets/lumi/idea-still.webp")],
+};
+const PORTRAIT = require("@/assets/lumi/portrait.webp");
+
+export type LumiState = keyof typeof ART;
+export const LUMI_STATES = Object.keys(ART) as LumiState[];
+
+/** Two or three rounds of the scenes that loop. */
+const REST_AFTER_MS = 6_000;
 
 interface LumiAnimationProps {
   state?: LumiState;
   size?: number;
+  /** Settles down after a few seconds. For screens people stay on to read. */
+  rest?: boolean;
 }
 
-const STATE_COLORS: Record<LumiState, string> = {
-  calm: COLORS.primary,
-  glow: COLORS.accent,
-  success: COLORS.success,
-  info: COLORS.companion,
-  "search-info": COLORS.citation,
-  "orb-loading": COLORS.primary,
-};
-
-export function LumiAnimation({ state = "calm", size = 80 }: LumiAnimationProps) {
-  const scale = useRef(new Animated.Value(1)).current;
-  const opacity = useRef(new Animated.Value(0.88)).current;
-  const rotate = useRef(new Animated.Value(0)).current;
+/**
+ * Lumi, the app's character. Decorative: screen readers skip it, so the text
+ * next to it has to carry the meaning.
+ */
+export function LumiAnimation({ state = "calm", size = 96, rest = false }: LumiAnimationProps) {
+  const reduceMotion = useReduceMotion();
+  const [firstState] = useState(state);
+  const [restingState, setRestingState] = useState<LumiState | null>(null);
+  const resting = rest && restingState === state;
+  const [animated, still] = ART[state];
 
   useEffect(() => {
-    scale.stopAnimation();
-    opacity.stopAnimation();
-    rotate.stopAnimation();
-    scale.setValue(1);
-    opacity.setValue(0.88);
-    rotate.setValue(0);
-
-    switch (state) {
-      case "calm":
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(scale, { toValue: 1.03, duration: 2200, useNativeDriver: true }),
-            Animated.timing(scale, { toValue: 1, duration: 2200, useNativeDriver: true }),
-          ])
-        ).start();
-        break;
-
-      case "glow":
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(scale, { toValue: 1.07, duration: 1100, useNativeDriver: true }),
-            Animated.timing(scale, { toValue: 1, duration: 1100, useNativeDriver: true }),
-          ])
-        ).start();
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(opacity, { toValue: 1, duration: 750, useNativeDriver: true }),
-            Animated.timing(opacity, { toValue: 0.65, duration: 750, useNativeDriver: true }),
-          ])
-        ).start();
-        break;
-
-      case "success":
-        Animated.sequence([
-          Animated.timing(scale, { toValue: 1.14, duration: 180, useNativeDriver: true }),
-          Animated.spring(scale, { toValue: 1, useNativeDriver: true, bounciness: 10 }),
-        ]).start();
-        break;
-
-      case "info":
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(scale, { toValue: 1.04, duration: 1600, useNativeDriver: true }),
-            Animated.timing(scale, { toValue: 1, duration: 1600, useNativeDriver: true }),
-          ])
-        ).start();
-        break;
-
-      case "search-info":
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(scale, { toValue: 1.05, duration: 700, useNativeDriver: true }),
-            Animated.timing(scale, { toValue: 0.97, duration: 700, useNativeDriver: true }),
-          ])
-        ).start();
-        Animated.loop(
-          Animated.timing(rotate, { toValue: 1, duration: 3500, useNativeDriver: true })
-        ).start();
-        break;
-
-      case "orb-loading":
-        Animated.loop(
-          Animated.timing(rotate, { toValue: 1, duration: 1300, useNativeDriver: true })
-        ).start();
-        Animated.loop(
-          Animated.sequence([
-            Animated.timing(opacity, { toValue: 1, duration: 550, useNativeDriver: true }),
-            Animated.timing(opacity, { toValue: 0.45, duration: 550, useNativeDriver: true }),
-          ])
-        ).start();
-        break;
-    }
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [state]);
-
-  const color = STATE_COLORS[state];
-  const rotation = rotate.interpolate({
-    inputRange: [0, 1],
-    outputRange: ["0deg", "360deg"],
-  });
+    if (!rest) return;
+    const timer = setTimeout(() => setRestingState(state), REST_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [rest, state]);
 
   return (
-    <Animated.View
-      style={{
-        width: size,
-        height: size,
-        borderRadius: size / 2,
-        backgroundColor: color,
-        opacity,
-        transform: [{ scale }, { rotate: rotation }],
-        shadowColor: color,
-        shadowOffset: { width: 0, height: 6 },
-        shadowOpacity: 0.28,
-        shadowRadius: 14,
-        elevation: 10,
-        alignItems: "center",
-        justifyContent: "center",
-      }}
-    >
-      {/* Inner glass highlight */}
-      <View
-        style={{
-          position: "absolute",
-          width: size * 0.38,
-          height: size * 0.38,
-          borderRadius: size * 0.19,
-          backgroundColor: "rgba(255,255,255,0.22)",
-          top: size * 0.13,
-          left: size * 0.18,
-        }}
+    <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      <Image
+        testID="lumi"
+        source={reduceMotion || resting ? still : animated}
+        style={{ width: size, height: size }}
+        contentFit="contain"
+        // One mood melts into the next. The first shows at once, because on the
+        // splash screen it takes over from the launch image.
+        transition={state === firstState && !resting ? 0 : MOTION.state}
+        // Apple's own decoder drops frames and leaves trails on transparent WebP.
+        useAppleWebpCodec={false}
       />
-      {/* Lumi mark */}
-      <Sparkles size={Math.round(size * 0.34)} color="rgba(255,255,255,0.92)" />
-    </Animated.View>
+    </View>
+  );
+}
+
+/** Lumi's picture without the glow, at icon size: the logo and the chat avatar. */
+export function LumiPortrait({ size = 28 }: { size?: number }) {
+  return (
+    <View aria-hidden importantForAccessibility="no-hide-descendants" pointerEvents="none">
+      <Image source={PORTRAIT} style={{ width: size, height: size }} contentFit="contain" />
+    </View>
   );
 }

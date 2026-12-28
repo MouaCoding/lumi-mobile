@@ -1,10 +1,11 @@
-import { View, Text, FlatList } from "react-native";
-import { Bookmark } from "lucide-react-native";
+import { View, FlatList } from "react-native";
+import { Appear } from "@/components/Motion";
 import { useAppStore } from "@/lib/store";
 import { useBookmarksInfinite } from "@/features/digest/hooks/useStoriesInfinite";
 import { StoryCard } from "@/features/digest/components/StoryCard";
 import { SkeletonCard } from "@/features/digest/components/SkeletonCard";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageHeader } from "@/components/ui/PageHeader";
 import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 
 export default function LibraryScreen() {
@@ -23,19 +24,12 @@ export default function LibraryScreen() {
 
   return (
     <View className="flex-1 bg-background dark:bg-dark-background">
-      <View className="px-5 pt-6 pb-4">
-        <View className="flex-row items-baseline gap-2">
-          <Text className="text-3xl font-display text-primary dark:text-dark-foreground">Saved</Text>
-          {totalLoaded > 0 && (
-            <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm">
-              ({totalLoaded}{hasNextPage ? "+" : ""})
-            </Text>
-          )}
-        </View>
-        <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-1">
-          {"Stories you've bookmarked"}
-        </Text>
-      </View>
+      <PageHeader
+        title="Saved"
+        subtitle="Stories you've bookmarked"
+        note={totalLoaded > 0 ? `(${totalLoaded}${hasNextPage ? "+" : ""})` : undefined}
+        lumi={totalLoaded > 0 ? "love" : undefined}
+      />
 
       {isLoading ? (
         <View className="gap-0 pt-2">
@@ -47,7 +41,11 @@ export default function LibraryScreen() {
         <FlatList
           data={bookmarks}
           keyExtractor={(item) => item.id}
-          renderItem={({ item }) => <StoryCard story={item} variant="compact" />}
+          renderItem={({ item, index }) => (
+            <Appear index={index} once={`saved-${item.id}`}>
+              <StoryCard story={item} variant="compact" />
+            </Appear>
+          )}
           showsVerticalScrollIndicator={false}
           contentContainerClassName="pb-6"
           onEndReached={() => {
@@ -61,7 +59,6 @@ export default function LibraryScreen() {
           }
           ListEmptyComponent={
             <EmptyState
-              icon={Bookmark}
               title="Nothing saved yet"
               subtitle="Tap the bookmark on any story to keep it here."
             />

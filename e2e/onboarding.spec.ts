@@ -32,7 +32,7 @@ test("a new user goes from signup to their first digest", async ({ page, request
   await expectFeed(page);
   await expect(page.getByText("Your digest is on its way.")).toBeVisible();
   await expect(page.getByText("ai headline 1", { exact: true })).toBeVisible();
-  await expect(page.getByText("Your first ai briefing is ready.")).toBeVisible();
+  await expect(page.getByText("Your ai briefing is ready.")).toBeVisible();
   await expect(page.getByText("Fresh ai story", { exact: true })).toBeVisible();
 
   const { profile, preferences, calls } = await backend(request, email);

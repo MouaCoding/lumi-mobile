@@ -1,32 +1,35 @@
-import { getNotificationIcon } from "../utils/notificationIcon";
-import { Sparkles, Zap, Star, Flame, Bell } from "lucide-react-native";
+import { getNotificationIcon, getNotificationLumi } from "../utils/notificationIcon";
+import { Bell, Broadcast, Crown, Fire, Newspaper, TrendUp } from "@/components/icons";
+
+jest.mock("expo-image", () => ({ Image: "ExpoImage" }));
 
 describe("getNotificationIcon", () => {
-  it("returns Sparkles component for digest types", () => {
-    expect(getNotificationIcon("daily_digest_ready")).toBe(Sparkles);
-    expect(getNotificationIcon("weekly_digest_ready")).toBe(Sparkles);
+  it("shows a newspaper for digests, a missed one included", () => {
+    expect(getNotificationIcon("daily_digest_ready")).toBe(Newspaper);
+    expect(getNotificationIcon("weekly_digest_ready")).toBe(Newspaper);
+    expect(getNotificationIcon("missed_digest")).toBe(Newspaper);
   });
 
-  it("returns Zap component for trending types", () => {
-    expect(getNotificationIcon("trending_story")).toBe(Zap);
-    expect(getNotificationIcon("breaking_topic_update")).toBe(Zap);
+  it("tells trending and breaking news apart", () => {
+    expect(getNotificationIcon("trending_story")).toBe(TrendUp);
+    expect(getNotificationIcon("breaking_topic_update")).toBe(Broadcast);
   });
 
-  it("returns Star component for premium types", () => {
-    expect(getNotificationIcon("premium_trial_started")).toBe(Star);
-    expect(getNotificationIcon("premium_subscription_failed")).toBe(Star);
+  it("shows a crown for premium types", () => {
+    expect(getNotificationIcon("premium_trial_started")).toBe(Crown);
+    expect(getNotificationIcon("premium_subscription_failed")).toBe(Crown);
   });
 
-  it("returns Flame component for streak", () => {
-    expect(getNotificationIcon("digest_streak")).toBe(Flame);
-  });
-
-  it("returns Bell as default for types matching no pattern", () => {
-    // "onboarding_reminder" does not match streak/digest/trending/premium/etc.
+  it("shows a flame for a streak and a bell for everything else", () => {
+    expect(getNotificationIcon("digest_streak")).toBe(Fire);
     expect(getNotificationIcon("onboarding_reminder")).toBe(Bell);
   });
+});
 
-  it("returns Sparkles for missed_digest (preserves original .includes precedence)", () => {
-    expect(getNotificationIcon("missed_digest")).toBe(Sparkles);
+describe("getNotificationLumi", () => {
+  it("is sad about bad news and brings the paper for a new digest", () => {
+    expect(getNotificationLumi("digest_failed")).toBe("danger");
+    expect(getNotificationLumi("daily_digest_ready")).toBe("bite");
+    expect(getNotificationLumi("onboarding_reminder")).toBe("info");
   });
 });

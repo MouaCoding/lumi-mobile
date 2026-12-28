@@ -53,6 +53,7 @@ module.exports = {
         },
         destructive: {
           DEFAULT: "#ef4444",         // hsl(0 84% 60%) — match web red-500
+          dark: "#c62828",            // behind text: 5:1 with the foreground
           foreground: "#faf7f5",
         },
 

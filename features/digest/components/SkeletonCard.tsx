@@ -3,7 +3,7 @@ import { Skeleton } from "@/components/ui/Skeleton";
 
 export function SkeletonCard() {
   return (
-    <View className="mx-4 mb-3 bg-card rounded-2xl border border-border p-4">
+    <View className="mx-4 mb-3 bg-card dark:bg-dark-card rounded-2xl border border-border dark:border-dark-border p-4">
       <View className="flex-row justify-between mb-3">
         <Skeleton width={80} height={12} rounded="full" />
         <Skeleton width={48} height={12} rounded="full" />

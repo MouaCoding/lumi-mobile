@@ -9,6 +9,8 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
+import { ArrowLeft } from "@/components/icons";
+import { LumiAnimation } from "@/components/LumiAnimation";
 import { useNotificationPreferences } from "../hooks/useNotificationPreferences";
 import { usePushPermissions } from "../hooks/usePushPermissions";
 import { QuietHoursPicker } from "../components/QuietHoursPicker";
@@ -22,6 +24,7 @@ import type { DeliveryChannel, NotificationPreferences } from "../types";
 export function NotificationSettings() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const { iconPrimary } = useThemeColors();
   const { preferences, isSaving, updatePreferencesAsync } = useNotificationPreferences();
   const { hasPermission } = usePushPermissions();
   const [showPermissionModal, setShowPermissionModal] = useState(false);
@@ -60,9 +63,11 @@ export function NotificationSettings() {
       <View className="flex-row items-center px-4 py-3 border-b border-border dark:border-dark-border">
         <Pressable
           onPress={() => router.back()}
-          className="w-9 h-9 items-center justify-center active:opacity-70"
+          accessibilityRole="button"
+          accessibilityLabel="Back"
+          className="w-11 h-11 items-center justify-center active:opacity-70"
         >
-          <Text className="text-2xl text-primary dark:text-dark-foreground">←</Text>
+          <ArrowLeft size={22} color={iconPrimary} />
         </Pressable>
         <Text className="flex-1 text-center text-lg font-semibold text-primary dark:text-dark-foreground">
           Notification Settings
@@ -149,8 +154,13 @@ export function NotificationSettings() {
         </Section>
 
         {/* Info */}
-        <View className="mx-4 mt-2 p-4 bg-muted dark:bg-dark-muted rounded-2xl">
-          <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground leading-relaxed">
+        <View className="mx-4 mt-6 py-3 pl-2 pr-4 bg-muted dark:bg-dark-muted rounded-2xl flex-row items-center gap-2">
+          <LumiAnimation
+            state={preferences.weekend_mute || preferences.quiet_hours_start ? "sleepy" : "calm"}
+            size={72}
+            rest
+          />
+          <Text className="flex-1 text-xs text-muted-foreground dark:text-dark-muted-foreground leading-relaxed">
             Lumi sends at most one digest notification per day. Breaking news and
             engagement alerts respect your quiet hours and weekend settings.
           </Text>
@@ -203,6 +213,7 @@ function SettingRow({ label, description, value, onValueChange }: SettingRowProp
         )}
       </View>
       <Switch
+        accessibilityLabel={label}
         value={value}
         onValueChange={onValueChange}
         trackColor={{ false: switchTrackFalse, true: switchTrackTrue }}

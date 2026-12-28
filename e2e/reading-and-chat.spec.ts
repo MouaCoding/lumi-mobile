@@ -63,6 +63,10 @@ test("a story can be opened, bookmarked and found again", async ({ page, request
   await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
   await expect.poll(async () => (await backend(request, email)).bookmarks).toBe(1);
 
+  const reaction = page.getByRole("button", { name: "Insightful" });
+  await reaction.click();
+  await expect(reaction).toHaveAttribute("aria-pressed", "true");
+
   await page.getByRole("button", { name: "Back" }).click();
   await openTab(page, "Saved");
   await expect(page.getByText("Stories you've bookmarked")).toBeVisible();

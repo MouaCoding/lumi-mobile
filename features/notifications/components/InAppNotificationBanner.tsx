@@ -1,6 +1,8 @@
 import { useEffect, useRef } from "react";
 import { Pressable, View, Text } from "react-native";
-import { X } from "lucide-react-native";
+import { X } from "@/components/icons";
+import { LumiAnimation } from "@/components/LumiAnimation";
+import { COLORS } from "@/constants/theme";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Animated, {
   useSharedValue,
@@ -14,7 +16,7 @@ import * as Haptics from "expo-haptics";
 import { useNotificationStore } from "../stores/notificationStore";
 import { useNotificationNavigation } from "../hooks/useNotificationNavigation";
 import { trackNotificationDismissed } from "../utils/analytics";
-import { getNotificationIcon } from "../utils/notificationIcon";
+import { getNotificationLumi } from "../utils/notificationIcon";
 import type { AppNotification } from "../types";
 
 const BANNER_TIMEOUT_MS = 4_500;
@@ -97,8 +99,6 @@ function Banner({ notification, topInset, onDismiss, onPress }: BannerProps) {
     opacity: opacity.value,
   }));
 
-  const IconComponent = getNotificationIcon(notification.type);
-
   return (
     <GestureDetector gesture={panGesture}>
       <Animated.View
@@ -115,11 +115,9 @@ function Banner({ notification, topInset, onDismiss, onPress }: BannerProps) {
       >
         <Pressable
           onPress={onPress}
-          className="bg-primary rounded-2xl p-3 flex-row items-center gap-3 shadow-lg active:opacity-90"
+          className="bg-primary rounded-2xl py-2 pl-2 pr-3 flex-row items-center gap-2 shadow-lg active:opacity-90"
         >
-          <View className="w-9 h-9 rounded-full bg-white/20 items-center justify-center shrink-0">
-            <IconComponent size={16} color="white" />
-          </View>
+          <LumiAnimation state={getNotificationLumi(notification.type)} size={56} />
           <View className="flex-1">
             <Text className="text-white font-semibold text-sm" numberOfLines={1}>
               {notification.title}
@@ -130,10 +128,11 @@ function Banner({ notification, topInset, onDismiss, onPress }: BannerProps) {
           </View>
           <Pressable
             onPress={dismiss}
-            hitSlop={8}
-            className="w-6 h-6 items-center justify-center"
+            accessibilityRole="button"
+            accessibilityLabel="Dismiss"
+            className="w-11 h-11 -mr-2 items-center justify-center active:opacity-60"
           >
-            <X size={14} color="rgba(255,255,255,0.6)" />
+            <X size={18} color={COLORS.primaryForeground} />
           </Pressable>
         </Pressable>
       </Animated.View>

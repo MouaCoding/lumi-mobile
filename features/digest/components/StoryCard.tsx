@@ -1,9 +1,9 @@
 import { memo } from "react";
 import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import * as Haptics from "expo-haptics";
-import { Bookmark, Check, BarChart2, Sparkles } from "lucide-react-native";
-import { useBookmarkToggle, useIsBookmarked } from "@/features/digest/hooks/useBookmarkToggle";
+import { Check, Heart, Stack } from "@/components/icons";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
+import { BookmarkButton } from "@/features/digest/components/BookmarkButton";
 import { CATEGORIES } from "@/constants/categories";
 import { COLORS, SHADOWS } from "@/constants/theme";
 import { SourceBadge } from "@/components/ui/SourceBadge";
@@ -28,8 +28,8 @@ function SourceCountBadge({ count }: { count: number }) {
   const { iconMuted } = useThemeColors();
   if (count < 2) return null;
   return (
-    <View className="flex-row items-center gap-0.5 bg-muted/60 dark:bg-dark-muted/60 px-2 py-0.5 rounded-full">
-      <BarChart2 size={9} color={iconMuted} />
+    <View className="flex-row items-center gap-1 bg-muted/60 dark:bg-dark-muted/60 px-2 py-0.5 rounded-full">
+      <Stack size={11} weight="bold" color={iconMuted} />
       <Text className="text-muted-foreground dark:text-dark-muted-foreground text-[10px] font-medium">
         {count} sources
       </Text>
@@ -65,7 +65,7 @@ interface StoryCardProps {
 function PersonalizationSignal({ topicName }: { topicName: string }) {
   return (
     <View className="flex-row items-center gap-1 mb-2">
-      <Sparkles size={10} color={COLORS.accent} />
+      <Heart size={12} weight="fill" color={COLORS.accent} />
       <Text className="text-accent text-[10px] font-semibold uppercase tracking-wider">
         Picked for your interest in {topicName}
       </Text>
@@ -84,9 +84,6 @@ function timeAgo(published_at?: string | null): string {
 
 function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProps) {
   const router = useRouter();
-  const isBookmarked = useIsBookmarked(story.id);
-  const { toggle } = useBookmarkToggle();
-  const { iconPrimary } = useThemeColors();
 
   const categoryMeta = CATEGORIES.find((c) => c.slug === story.category_slug);
 
@@ -103,12 +100,6 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
   const personalizationTopicName =
     showPersonalizationSignal ? (categoryMeta?.name ?? story.category_slug ?? "") : "";
 
-  const handleBookmark = (e: any) => {
-    e.stopPropagation?.();
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    toggle(story.id);
-  };
-
   if (variant === "compact") {
     return (
       <Pressable
@@ -117,20 +108,14 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
         onPress={() => router.push(`/story/${story.id}`)}
       >
         <View className="p-3 flex-row items-center gap-3">
-          {categoryMeta && (
-            <Text className="text-xl">{categoryMeta.emoji}</Text>
-          )}
+          {categoryMeta && <TwoToneIcon icon={categoryMeta.icon} size={24} />}
           <View className="flex-1">
             <Text className="text-foreground dark:text-dark-foreground font-medium text-sm leading-snug" numberOfLines={2}>
               {story.title}
             </Text>
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs mt-0.5">{timeAgo(story.published_at)}</Text>
           </View>
-          <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1">
-            <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
-              <Bookmark size={16} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
-            </View>
-          </Pressable>
+          <BookmarkButton storyId={story.id} size={20} />
         </View>
       </Pressable>
     );
@@ -147,7 +132,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
           {/* Category + deep-dive pill */}
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center gap-1.5">
-              {categoryMeta && <Text className="text-base">{categoryMeta.emoji}</Text>}
+              {categoryMeta && <TwoToneIcon icon={categoryMeta.icon} size={18} />}
               <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs font-medium uppercase tracking-wider">
                 {categoryMeta?.name ?? story.category_slug}
               </Text>
@@ -191,11 +176,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
                 </Text>
               )}
             </View>
-            <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1 -mr-1">
-              <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
-                <Bookmark size={20} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
-              </View>
-            </Pressable>
+            <BookmarkButton storyId={story.id} size={22} />
           </View>
         </View>
       </Pressable>
@@ -213,9 +194,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
         {/* Category + time */}
         <View className="flex-row items-center justify-between mb-2">
           <View className="flex-row items-center gap-1.5">
-            {categoryMeta && (
-              <Text className="text-base">{categoryMeta.emoji}</Text>
-            )}
+            {categoryMeta && <TwoToneIcon icon={categoryMeta.icon} size={18} />}
             <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs font-medium uppercase tracking-wider">
               {categoryMeta?.name ?? story.category_slug}
             </Text>
@@ -274,7 +253,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
             )}
             {story.confidence_level === "high" && (
               <View className="bg-success/10 px-2 py-0.5 rounded-full flex-row items-center gap-1">
-                <Check size={10} color={COLORS.success} />
+                <Check size={11} weight="bold" color={COLORS.success} />
                 <Text className="text-success text-xs font-medium">Verified</Text>
               </View>
             )}
@@ -283,11 +262,7 @@ function StoryCardImpl({ story, variant = "default", userTopics }: StoryCardProp
             )}
           </View>
 
-          <Pressable onPress={handleBookmark} accessibilityRole="button" accessibilityLabel="Bookmark" className="p-1 -mr-1">
-            <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
-              <Bookmark size={20} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
-            </View>
-          </Pressable>
+          <BookmarkButton storyId={story.id} size={22} />
         </View>
       </View>
     </Pressable>

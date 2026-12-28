@@ -33,10 +33,14 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
 }
 
 /** Signs in as a new user who has already finished onboarding. */
-export async function startOnboarded(page: Page, request: APIRequestContext): Promise<string> {
+export async function startOnboarded(
+  page: Page,
+  request: APIRequestContext,
+  preferences: Record<string, unknown> = {},
+): Promise<string> {
   const email = uniqueEmail();
   await request.post("/__test/users", {
-    data: { email, password: PASSWORD, name: "Ada Lovelace", onboarded: true },
+    data: { email, password: PASSWORD, name: "Ada Lovelace", onboarded: true, preferences },
   });
   await page.goto("/");
   await signIn(page, email);
