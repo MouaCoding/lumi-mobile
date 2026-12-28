@@ -1,3 +1,4 @@
+/* global __dirname, afterEach, beforeEach, describe, expect, it */
 import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -6,10 +7,10 @@ import { delimiter, join, resolve } from "node:path";
 const SCRIPT = resolve(__dirname, "../gen-types.mjs");
 const LIVE = "export type Database = {\n  stories: { id: string }\n  sources: { id: string }\n}\n";
 
-let dir: string;
+let dir;
 
 /** Runs the check in a project whose types file is `committed`, with `LIVE` as the live schema. */
-function check(committed: string) {
+function check(committed) {
   writeFileSync(join(dir, "types", "supabase.ts"), committed);
   const pathKey = Object.keys(process.env).find((k) => k.toUpperCase() === "PATH") ?? "PATH";
   return spawnSync(process.execPath, [SCRIPT, "--check"], {
