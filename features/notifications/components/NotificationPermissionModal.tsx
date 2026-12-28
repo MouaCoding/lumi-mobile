@@ -1,4 +1,5 @@
-import { Modal, View, Text, Pressable } from "react-native";
+import { useState } from "react";
+import { Linking, Modal, View, Text, Pressable } from "react-native";
 import { Broadcast, Fire, Newspaper, type AppIcon } from "@/components/icons";
 import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { LumiAnimation } from "@/components/LumiAnimation";
@@ -7,17 +8,31 @@ import { usePushPermissions } from "../hooks/usePushPermissions";
 interface NotificationPermissionModalProps {
   visible: boolean;
   onDismiss: () => void;
+  /** The user allowed notifications. */
+  onGranted: () => void;
 }
 
 export function NotificationPermissionModal({
   visible,
   onDismiss,
+  onGranted,
 }: NotificationPermissionModalProps) {
   const { requestPermission, isRequesting } = usePushPermissions();
+  // Phones only ask once or twice. After that, the switch is in their settings.
+  const [isBlocked, setIsBlocked] = useState(false);
 
   async function handleEnable() {
-    await requestPermission();
-    onDismiss();
+    if (isBlocked) {
+      onDismiss();
+      await Linking.openSettings();
+      return;
+    }
+    if ((await requestPermission()) === "granted") {
+      onDismiss();
+      onGranted();
+    } else {
+      setIsBlocked(true);
+    }
   }
 
   const FEATURES: { icon: AppIcon; label: string }[] = [
@@ -40,11 +55,12 @@ export function NotificationPermissionModal({
           </View>
 
           <Text className="text-xl font-bold text-primary dark:text-dark-foreground text-center mb-2">
-            Want a heads-up?
+            {isBlocked ? "Your phone is blocking them" : "Want a heads-up?"}
           </Text>
           <Text className="text-sm text-muted-foreground dark:text-dark-muted-foreground text-center leading-relaxed mb-6">
-            Lumi can tell you when your digest is ready, and when there&apos;s big news on
-            your topics.
+            {isBlocked
+              ? "Notifications for Lumi are off in your phone's settings. Turn them on there, then come back and flip the switch again."
+              : "Lumi can tell you when your digest is ready, and when there's big news on your topics."}
           </Text>
 
           {/* Features list */}
@@ -65,7 +81,7 @@ export function NotificationPermissionModal({
             className="bg-primary rounded-xl py-3.5 items-center mb-3 active:opacity-80"
           >
             <Text className="text-white font-semibold text-base">
-              {isRequesting ? "Requesting…" : "Turn on notifications"}
+              {isRequesting ? "Requesting…" : isBlocked ? "Open settings" : "Turn on notifications"}
             </Text>
           </Pressable>
 

@@ -39,6 +39,7 @@ yarn-error.*
 
 # EAS / store credentials — never commit
 google-services.json
+*firebase-adminsdk*.json
 google-play-service-account.json
 AuthKey_*.p8
 *.aab

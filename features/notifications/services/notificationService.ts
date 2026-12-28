@@ -7,6 +7,8 @@ import type {
 } from "../types";
 
 const PAGE_SIZE = 20;
+/** Signing out waits for this, so it can't take long. */
+const REMOVE_TOKEN_TIMEOUT_MS = 3_000;
 
 export interface FetchNotificationsParams {
   page?: number;
@@ -103,47 +105,41 @@ export async function registerDeviceToken(
   if (error) throw error;
 }
 
-export async function removeDeviceToken(expoPushToken?: string): Promise<void> {
+/** Stops push notifications on all the user's devices. Needs a session. */
+export async function removeDeviceToken(): Promise<void> {
   const { data: { session } } = await supabase.auth.getSession();
   if (!session) return;
 
-  await supabase.functions.invoke("register-device-token", {
-    body: expoPushToken ? { expoPushToken } : {},
-    headers: {
-      Authorization: `Bearer ${session.access_token}`,
-      "x-http-method-override": "DELETE",
-    },
+  const { error } = await supabase.functions.invoke("register-device-token", {
+    method: "DELETE",
+    body: {},
+    headers: { Authorization: `Bearer ${session.access_token}` },
+    timeout: REMOVE_TOKEN_TIMEOUT_MS,
   });
+  if (error) throw error;
 }
 
-// Inserts a notification row for the current user. Used by the dev-only
-// "Send test notification" panel to exercise the full pipeline:
-// Realtime → in-app banner → local OS notification (in Expo Go) → backend
-// email/push fan-out (whichever channels are included).
-export async function sendTestNotification(params: {
-  channels: DeliveryChannel[];
-  type?: AppNotification["type"];
-  title?: string;
-  body?: string;
-}): Promise<void> {
-  const { channels, type = "daily_digest_ready", title, body } = params;
-  const { data: { user } } = await supabase.auth.getUser();
-  if (!user) throw new Error("Not authenticated");
+/**
+ * Sends the user a notification the way the backend sends real ones. "deferred"
+ * means their quiet hours or weekend mute held it back.
+ */
+export async function sendTestNotification(channels: DeliveryChannel[]): Promise<"sent" | "deferred"> {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session) throw new Error("Not authenticated");
 
-  const { error } = await supabase.from("notifications").insert({
-    user_id: user.id,
-    type,
-    title: title ?? "Test notification",
-    body:
-      body ??
-      `Sent via ${channels.join(" + ")} at ${new Date().toLocaleTimeString()}`,
-    data: { test: true },
-    priority: "normal",
-    delivery_channels: channels,
-    read: false,
+  const { data, error } = await supabase.functions.invoke("send-notification", {
+    body: {
+      userId: session.user.id,
+      type: "daily_digest_ready",
+      title: "Notifications work",
+      body: "This is how Lumi tells you your digest is ready.",
+      data: { test: true },
+      channels,
+    },
+    headers: { Authorization: `Bearer ${session.access_token}` },
   });
-
   if (error) throw error;
+  return data?.deferred ? "deferred" : "sent";
 }
 
 export async function fetchNotificationPreferences(): Promise<NotificationPreferences | null> {
