@@ -87,7 +87,7 @@ function AuthGate() {
     const inAuthGroup = segments[0] === "(auth)";
     const inOnboarding = segments[0] === "(onboarding)";
 
-    const onCodeScreen = inAuthGroup && segments[1] === "verify-code";
+    const onCodeScreen = inAuthGroup && segments.at(1) === "verify-code";
 
     if (!isAuthenticated && isCodeNeeded) {
       if (!onCodeScreen) router.replace("/(auth)/verify-code");
