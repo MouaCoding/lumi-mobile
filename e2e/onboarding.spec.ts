@@ -80,6 +80,7 @@ test("a failed save explains itself and can be retried", async ({ page, request 
   await signUp(page, email);
   await page.getByRole("checkbox", { name: "Gaming" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await expect(page.getByText("Step 3 of 3")).toBeVisible();
 
@@ -97,6 +98,7 @@ test("the last step asks for at least one digest", async ({ page }) => {
   await signUp(page, uniqueEmail());
   await page.getByRole("checkbox", { name: "Sports" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("switch", { name: "Daily quick check" }).click();
   await page.getByRole("button", { name: "Start reading" }).click();

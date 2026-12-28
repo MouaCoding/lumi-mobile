@@ -31,7 +31,9 @@ test("Google, Facebook and Apple are on the welcome, sign-in and sign-up screens
 for (const provider of ["Google", "Facebook", "Apple"]) {
   test(`a new reader signs up with ${provider}`, async ({ page }) => {
     await page.goto("/");
-    await page.getByRole("button", { name: "Create a free account" }).click();
+    const signUp = page.getByRole("button", { name: "Create a free account" });
+    await signUp.click();
+    await expect(signUp).toBeHidden(); // the welcome screen has the same buttons
     const popup = page.waitForEvent("popup");
     await page.getByRole("button", { name: `Continue with ${provider}` }).click();
     await expect(page.getByText("Step 1 of 3")).toBeVisible();
@@ -128,6 +130,7 @@ test("someone who signs in with Google isn't offered a code for a password they 
   await expect(page.getByText("Step 1 of 3")).toBeVisible();
   await page.getByRole("checkbox", { name: "Technology" }).click();
   await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Step 2 of 3")).toBeVisible();
   await page.getByRole("button", { name: "Continue" }).click();
   await page.getByRole("button", { name: "Start reading" }).click();
   await expectFeed(page);
