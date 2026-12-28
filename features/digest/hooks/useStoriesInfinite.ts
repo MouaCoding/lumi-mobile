@@ -3,10 +3,12 @@ import { supabase } from "@/lib/supabase";
 import { queryClient } from "@/lib/query-client";
 import { buildKeysetOrFilter, nextKeysetCursor, type KeysetCursor } from "@/lib/keysetPage";
 import { GLOBAL_IMPORTANCE_THRESHOLD } from "@/features/digest/constants/ranking";
+import { feedCutoff } from "@/features/digest/lib/feedWindow";
 import type { CategorySlug } from "@/constants/categories";
 import type { Database } from "@/types/supabase";
 
 type ReactionType = Database["public"]["Enums"]["reaction_type"];
+type DigestType = Database["public"]["Enums"]["digest_type"];
 
 // Columns required to render a story list item (StoryCard / EmergingSignalCard).
 // Excludes heavy detail-only fields: bullet_summary, why_it_matters, image_url,
@@ -144,12 +146,17 @@ export function useRemoveReaction(userId: string | null) {
 
 const STORIES_PAGE_SIZE = 15;
 
-async function fetchStoriesPage(categorySlugs: CategorySlug[], cursor: KeysetCursor | null) {
+async function fetchStoriesPage(
+  categorySlugs: CategorySlug[],
+  digestType: DigestType,
+  cursor: KeysetCursor | null,
+) {
   let query = supabase
     .from("stories")
     .select(STORY_LIST_COLUMNS)
     .in("category_slug", categorySlugs)
     .not("published_at", "is", null)
+    .gte("published_at", feedCutoff(digestType))
     .eq("moderation_status", "approved")
     .order("published_at", { ascending: false })
     .order("id", { ascending: false })
@@ -168,10 +175,11 @@ async function fetchStoriesPage(categorySlugs: CategorySlug[], cursor: KeysetCur
   return { items, nextCursor };
 }
 
-export function useStoriesInfinite(categorySlugs: CategorySlug[]) {
+export function useStoriesInfinite(categorySlugs: CategorySlug[], digestType: DigestType = "daily") {
   return useInfiniteQuery({
-    queryKey: ["stories", "infinite", categorySlugs],
-    queryFn: ({ pageParam }) => fetchStoriesPage(categorySlugs, pageParam as KeysetCursor | null),
+    queryKey: ["stories", "infinite", categorySlugs, digestType],
+    queryFn: ({ pageParam }) =>
+      fetchStoriesPage(categorySlugs, digestType, pageParam as KeysetCursor | null),
     initialPageParam: null as KeysetCursor | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: categorySlugs.length > 0,
@@ -218,14 +226,18 @@ export function useBookmarksInfinite(userId: string | null) {
 
 // ─── Global importance override ───────────────────────────────────────────────
 // §8 gap #6 — global importance override: fetch high-importance stories across all categories
-export function useGlobalImportantStories(threshold = GLOBAL_IMPORTANCE_THRESHOLD) {
+export function useGlobalImportantStories(
+  threshold = GLOBAL_IMPORTANCE_THRESHOLD,
+  digestType: DigestType = "daily",
+) {
   return useQuery({
-    queryKey: ["stories_global_important", threshold],
+    queryKey: ["stories_global_important", threshold, digestType],
     queryFn: async () => {
       const { data, error } = await supabase
         .from("stories")
         .select(STORY_LIST_COLUMNS)
         .not("published_at", "is", null)
+        .gte("published_at", feedCutoff(digestType))
         .eq("moderation_status", "approved")
         .gte("importance_score", threshold)
         .order("published_at", { ascending: false })
