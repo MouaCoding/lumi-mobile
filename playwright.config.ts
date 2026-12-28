@@ -15,7 +15,7 @@ export default defineConfig({
   fullyParallel: true,
   workers: 3,
   timeout: 25_000,
-  globalTimeout: 4 * 60_000, // a hang fails instead of running forever
+  globalTimeout: 6 * 60_000, // a hang fails instead of running forever
   expect: { timeout: 8_000 },
   forbidOnly: !!process.env.CI,
   reporter: [["list"]],

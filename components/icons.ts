@@ -10,6 +10,7 @@ import type { IconProps } from "phosphor-react-native";
 
 export type AppIcon = ComponentType<IconProps>;
 
+export { AppleLogoIcon as AppleLogo } from "phosphor-react-native/src/icons/AppleLogo";
 export { ArrowLeftIcon as ArrowLeft } from "phosphor-react-native/src/icons/ArrowLeft";
 export { ArrowSquareOutIcon as ArrowSquareOut } from "phosphor-react-native/src/icons/ArrowSquareOut";
 export { ArrowUpRightIcon as ArrowUpRight } from "phosphor-react-native/src/icons/ArrowUpRight";
@@ -35,6 +36,7 @@ export { ClockIcon as Clock } from "phosphor-react-native/src/icons/Clock";
 export { ClockCounterClockwiseIcon as ClockCounterClockwise } from "phosphor-react-native/src/icons/ClockCounterClockwise";
 export { CoffeeIcon as Coffee } from "phosphor-react-native/src/icons/Coffee";
 export { CookieIcon as Cookie } from "phosphor-react-native/src/icons/Cookie";
+export { CopyIcon as Copy } from "phosphor-react-native/src/icons/Copy";
 export { CpuIcon as Cpu } from "phosphor-react-native/src/icons/Cpu";
 export { CrownIcon as Crown } from "phosphor-react-native/src/icons/Crown";
 export { DeviceMobileIcon as DeviceMobile } from "phosphor-react-native/src/icons/DeviceMobile";
@@ -55,6 +57,7 @@ export { PaperPlaneTiltIcon as PaperPlaneTilt } from "phosphor-react-native/src/
 export { RocketLaunchIcon as RocketLaunch } from "phosphor-react-native/src/icons/RocketLaunch";
 export { ScalesIcon as Scales } from "phosphor-react-native/src/icons/Scales";
 export { ShareNetworkIcon as ShareNetwork } from "phosphor-react-native/src/icons/ShareNetwork";
+export { ShieldCheckIcon as ShieldCheck } from "phosphor-react-native/src/icons/ShieldCheck";
 export { SignOutIcon as SignOut } from "phosphor-react-native/src/icons/SignOut";
 export { SlidersHorizontalIcon as SlidersHorizontal } from "phosphor-react-native/src/icons/SlidersHorizontal";
 export { StackIcon as Stack } from "phosphor-react-native/src/icons/Stack";

@@ -16,6 +16,7 @@ import {
   CaretRight,
   Clock,
   Crown,
+  ShieldCheck,
   SignOut,
   Trash,
   type AppIcon,
@@ -24,11 +25,12 @@ import { LumiAnimation } from "@/components/LumiAnimation";
 import { Appear } from "@/components/Motion";
 import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { COLORS } from "@/constants/theme";
-import { supabase } from "@/lib/supabase";
 import { deleteAccount } from "@/lib/auth/deleteAccount";
+import { signOut as endSession } from "@/lib/auth/signOut";
 import { useAppStore } from "@/lib/store";
 import { useSubscription } from "@/features/billing/hooks/useSubscription";
 import { useCredits } from "@/features/billing/hooks/useCredits";
+import { useAuthenticator } from "@/features/auth/hooks/useAuthenticator";
 import { CATEGORIES } from "@/constants/categories";
 import { TONES } from "@/constants/tones";
 import { CHANNELS } from "@/constants/channels";
@@ -101,10 +103,11 @@ function SettingsRow({
 
 export default function SettingsScreen() {
   const router = useRouter();
-  const { userName, userEmail, isPremium, preferences, signOut } = useAppStore();
+  const { userName, userEmail, isPremium, preferences, hasPassword, signOut } = useAppStore();
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
   const { purchase, restore, manageSubscription, loading: subLoading } = useSubscription();
   const { data: credits, isError: creditsFailed } = useCredits();
+  const { data: authenticatorId } = useAuthenticator();
   const { save } = useSavePreferences();
   const [savingChannels, setSavingChannels] = useState(false);
 
@@ -150,7 +153,7 @@ export default function SettingsScreen() {
         text: "Sign out",
         style: "destructive",
         onPress: async () => {
-          await supabase.auth.signOut();
+          await endSession();
           signOut();
           router.replace("/(auth)/welcome");
         },
@@ -607,6 +610,17 @@ export default function SettingsScreen() {
       {/* Account */}
       <SectionHeader title="Account" />
       <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border">
+        {/* Google, Facebook and Apple have two-step verification of their own. */}
+        {hasPassword && (
+          <View className="border-b border-border dark:border-dark-border">
+            <SettingsRow
+              icon={ShieldCheck}
+              label="Two-step verification"
+              value={authenticatorId === undefined ? undefined : authenticatorId ? "On" : "Off"}
+              onPress={() => router.push("/settings/two-step")}
+            />
+          </View>
+        )}
         <SettingsRow icon={SignOut} label="Sign out" onPress={handleSignOut} showChevron={false} />
         <View className="border-t border-border dark:border-dark-border">
           <SettingsRow

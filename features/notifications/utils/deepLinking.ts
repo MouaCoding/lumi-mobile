@@ -121,6 +121,8 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
         : { pathname: "/(tabs)/settings" };
     case "premium":
       return { pathname: "/(tabs)/settings" };
+    case "auth":
+      return null; // the end of a sign-in, which lib/auth/oauth.ts handles
     default:
       return { pathname: "/(tabs)/" };
   }

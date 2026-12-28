@@ -13,6 +13,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
   ios: {
     supportsTablet: false,
     bundleIdentifier: "com.lumi.app",
+    usesAppleSignIn: true,
     infoPlist: {
       ITSAppUsesNonExemptEncryption: false,
     },
@@ -23,6 +24,9 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       backgroundColor: "#faf7f5",
     },
     package: "com.lumi.app",
+    // Where Firebase's file is, which Android needs for push notifications. On EAS
+    // it's a file variable: see docs/runbooks/push-notifications.md.
+    googleServicesFile: process.env.GOOGLE_SERVICES_JSON,
     permissions: ["NOTIFICATIONS", "RECEIVE_BOOT_COMPLETED", "VIBRATE"],
   },
   web: {
@@ -37,6 +41,7 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     "expo-router",
     "expo-secure-store",
     "expo-image",
+    "expo-apple-authentication",
     // Native crash reporting + source-map upload during EAS build. The DSN is
     // read at runtime from EXPO_PUBLIC_SENTRY_DSN; the upload auth token comes
     // from the SENTRY_AUTH_TOKEN EAS secret at build time.

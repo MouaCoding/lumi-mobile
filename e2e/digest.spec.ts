@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { backend, startOnboarded } from "./helpers";
+import { PASSWORD, backend, expectFeed, openTab, signIn, startOnboarded } from "./helpers";
 
 /** Each test uses its own topics, because fetched news is shared by everyone. */
 const generate = (page: Page) =>
@@ -15,6 +15,29 @@ test("a digest has today's news even when nothing fetched it", async ({ page, re
 
   const { calls } = await backend(request, email);
   expect(calls.filter((c) => c.name === "ingest")).toHaveLength(1);
+});
+
+test("someone who deletes their account and comes back gets today's news, not last month's", async ({ page, request }) => {
+  const preferences = { selected_topics: ["gaming"] };
+  const email = await startOnboarded(page, request, preferences);
+  const expectNoOldNews = async () => {
+    await expect(page.getByText(/gaming headline 1|Fresh gaming story/).first()).toBeVisible();
+    await expect(page.getByText(/^Old .* (news|story)$|Last month's/)).toHaveCount(0);
+  };
+  await expectNoOldNews();
+
+  await openTab(page, "Settings");
+  await page.getByText("Delete account", { exact: true }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Delete my account" }).click();
+  await expect(page.getByRole("button", { name: "I already have an account" })).toBeVisible();
+
+  await request.post("/__test/users", { data: { email, password: PASSWORD, name: "Ada Lovelace", onboarded: true, preferences } });
+  await signIn(page, email);
+  await expectFeed(page);
+  await expectNoOldNews();
+  await generate(page);
+  await expect(page.getByText("Your gaming briefing is ready.")).toBeVisible();
+  await expectNoOldNews();
 });
 
 test("the feed's cards stay in place after they fade in", async ({ page, request }) => {

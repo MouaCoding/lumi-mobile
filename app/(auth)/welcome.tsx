@@ -1,19 +1,12 @@
-import { useState, useEffect } from "react";
-import { View, Text, Pressable, Platform, ScrollView } from "react-native";
-import { showAlert } from "@/lib/dialog";
+import { View, Text, ScrollView } from "react-native";
 import { Link } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Coffee, Newspaper, Tag, type AppIcon } from "@/components/icons";
-import { GoogleLogo } from "@/components/GoogleLogo";
-import * as AppleAuthentication from "expo-apple-authentication";
-import * as Haptics from "expo-haptics";
-
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { Appear } from "@/components/Motion";
 import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { Button } from "@/components/ui/Button";
-import { signInWithGoogle } from "@/lib/auth/googleAuth";
-import { signInWithApple } from "@/lib/auth/appleAuth";
+import { SocialSignIn } from "@/features/auth/components/SocialSignIn";
 
 const VALUE_PROPS: { icon: AppIcon; title: string; body: string }[] = [
   {
@@ -34,45 +27,6 @@ const VALUE_PROPS: { icon: AppIcon; title: string; body: string }[] = [
 ];
 
 export default function WelcomeScreen() {
-  const [isGoogleLoading, setIsGoogleLoading] = useState(false);
-  const [isAppleLoading, setIsAppleLoading] = useState(false);
-  const [appleAvailable, setAppleAvailable] = useState(false);
-
-  useEffect(() => {
-    if (Platform.OS === "ios") {
-      AppleAuthentication.isAvailableAsync().then(setAppleAvailable);
-    }
-  }, []);
-
-  async function handleGoogleSignIn() {
-    try {
-      setIsGoogleLoading(true);
-      Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-      await signInWithGoogle();
-    } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : "Unknown error";
-      if (message !== "User cancelled") {
-        showAlert("danger", "Google sign-in didn't work", "Please try again, or use your email instead.");
-      }
-    } finally {
-      setIsGoogleLoading(false);
-    }
-  }
-
-  async function handleAppleSignIn() {
-    try {
-      setIsAppleLoading(true);
-      await signInWithApple();
-    } catch (err: unknown) {
-      const code = (err as { code?: string })?.code;
-      if (code !== "ERR_REQUEST_CANCELED") {
-        showAlert("danger", "Apple sign-in didn't work", "Please try again, or use your email instead.");
-      }
-    } finally {
-      setIsAppleLoading(false);
-    }
-  }
-
   return (
     <SafeAreaView className="flex-1 bg-background dark:bg-dark-background">
       <ScrollView
@@ -131,39 +85,7 @@ export default function WelcomeScreen() {
             <Button label="I already have an account" variant="secondary" />
           </Link>
 
-          <View className="flex-row items-center gap-3 mt-1">
-            <View className="flex-1 h-px bg-border dark:bg-dark-border" />
-            <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">
-              or continue with
-            </Text>
-            <View className="flex-1 h-px bg-border dark:bg-dark-border" />
-          </View>
-
-          {appleAvailable && (
-            <AppleAuthentication.AppleAuthenticationButton
-              buttonType={AppleAuthentication.AppleAuthenticationButtonType.CONTINUE}
-              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-              cornerRadius={12}
-              style={{ height: 52 }}
-              onPress={handleAppleSignIn}
-            />
-          )}
-
-          {/* Colors here are Google's Sign-In branding spec (fixed white button,
-              their logo, fixed dark text) — not Lumi design tokens, and
-              intentionally don't adapt to dark mode since the button itself
-              doesn't. Do not replace with COLORS.*. */}
-          <Pressable
-            onPress={handleGoogleSignIn}
-            disabled={isGoogleLoading || isAppleLoading}
-            accessibilityRole="button"
-            className="flex-row items-center justify-center gap-3 bg-white border border-border rounded-2xl h-[52px] active:opacity-70"
-          >
-            <GoogleLogo size={20} />
-            <Text className="text-[#374151] text-base font-medium">
-              {isGoogleLoading ? "Signing in…" : "Continue with Google"}
-            </Text>
-          </Pressable>
+          <SocialSignIn />
 
           <Text className="text-muted-foreground dark:text-dark-muted-foreground text-center text-xs mt-1">
             By continuing you agree to our{" "}

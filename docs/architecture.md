@@ -34,7 +34,8 @@ app/
 │   ├── _layout.tsx
 │   ├── welcome.tsx             # Hero + Get started / Sign in CTAs
 │   ├── sign-up.tsx
-│   └── sign-in.tsx
+│   ├── sign-in.tsx
+│   └── verify-code.tsx         # Code from an authenticator app, after the password
 ├── (onboarding)/               # 3-step flow; inaccessible after onboarding_completed=true
 │   ├── _layout.tsx
 │   ├── topics.tsx              # Step 1 — category multi-select
@@ -50,6 +51,7 @@ app/
 ├── notifications/
 │   └── index.tsx               # Notification center entry
 ├── settings/                   # Sub-screens reachable from Settings tab
+│   ├── two-step.tsx            # Two-step verification
 │   └── notifications.tsx       # (topics/tone/schedule are edited inline in (tabs)/settings.tsx —
 │                                #  the standalone sub-screens were removed 2026-07, see SITEMAP.md)
 └── story/[id].tsx              # Story detail: summary, why-it-matters, reactions, citations
@@ -78,12 +80,25 @@ app/
 2. `hooks/useAuth.ts` calls `supabase.auth.getSession()` + subscribes to `onAuthStateChange`. On every event it hydrates Zustand (`lib/store.ts`) with `userId`, `onboardingCompleted`, premium status (via `check-subscription` edge function).
 3. `<AuthGate>` reads Zustand and decides redirect:
    - Not authenticated → `/(auth)/welcome`
+   - Password right, code still missing → `/(auth)/verify-code`
    - Authenticated, onboarding incomplete → the first unfinished step (`resumeRoute(onboarding_step)`)
    - Authenticated & onboarded but stuck in `(auth)` / `(onboarding)` → `/(tabs)/`
 
 The `onAuthStateChange` callback must stay synchronous: Supabase holds its auth lock while it runs and every query needs that lock, so awaiting one inside it can deadlock. Routing waits only for the profile and preferences; bookmarks, reactions, subscription and credits load afterwards.
 
 If the profile can't be loaded, `lib/onboardingCache.ts` says whether this device has seen the user finish onboarding, so an offline start doesn't send them through it again. If preferences can't be loaded, `arePreferencesLoaded` stays false and the next save fetches them first.
+
+### Google, Facebook and Apple
+
+`lib/auth/oauth.ts` opens the provider's page and trades the code it gets back for a session. It does this with a second Supabase client that uses PKCE, then hands the session to the main one. The main client can't use PKCE itself: password reset links open in the web app, which wouldn't have the secret. iPhones use Apple's own sheet instead (`lib/auth/appleAuth.ts`).
+
+### Two-step verification
+
+`useAuth` asks Supabase whether the session still needs a code before it sets `userId` or loads anything, so every screen and query waits. A renewed token goes through the same check. The database rule that goes with it is a set-up step in [sign-in-providers.md](runbooks/sign-in-providers.md).
+
+### Signing out
+
+Use `signOut` from `lib/auth/signOut.ts`. It removes the user's push tokens first, because the backend only does that for someone who is signed in. Cached data goes when the next person signs in.
 
 ### Onboarding
 
@@ -150,7 +165,7 @@ external: OpenAI API, Stripe, RSS feeds
 
 ### Making a digest
 
-`generate-digest` only writes about articles fetched in the last day (a week for weekly digests), and fetches none itself. `useGenerateDigest` therefore calls `ingest` first for sources that are over an hour old, asks for one digest per topic, then reloads the feed. Topics without an active source are skipped, because the backend charges a credit for them too. A `pg_cron` job also calls `ingest` every hour: see [news-refresh.md](runbooks/news-refresh.md).
+`generate-digest` only writes about articles fetched in the last day (a week for weekly digests), and fetches none itself. `useGenerateDigest` therefore calls `ingest` first for sources that are over an hour old, asks for one digest per topic, then reloads the feed. Digests and stories belong to a topic, not to a user, and stay when an account is deleted. `lib/feedWindow.ts` decides how old they may be in the feed. Topics without an active source are skipped, because the backend charges a credit for them too. A `pg_cron` job also calls `ingest` every hour: see [news-refresh.md](runbooks/news-refresh.md).
 
 ---
 
