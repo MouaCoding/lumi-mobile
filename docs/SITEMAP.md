@@ -15,7 +15,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 |------|---------|
 | [app/_layout.tsx](../app/_layout.tsx) | Root stack; mounts `AuthGate`, providers (Query, Notification, Push, RevenueCat), splash, theme |
 | [app/+not-found.tsx](../app/+not-found.tsx) | 404 screen for unmatched routes |
-| [app/+native-intent.ts](../app/+native-intent.ts) | Keeps the link that ends a browser sign-in from opening a screen |
+| [app/+native-intent.ts](../app/+native-intent.ts) | Keeps the router away from links something else opens: the end of a browser sign-in, and a password reset |
 
 ### (auth) — unauthenticated flow
 | Path | Purpose |
@@ -25,6 +25,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 | [app/(auth)/sign-in.tsx](../app/(auth)/sign-in.tsx) | Email + OAuth sign-in |
 | [app/(auth)/sign-up.tsx](../app/(auth)/sign-up.tsx) | Email + OAuth sign-up |
 | [app/(auth)/verify-code.tsx](../app/(auth)/verify-code.tsx) | Second step of signing in: the code from an authenticator app |
+| [app/(auth)/new-password.tsx](../app/(auth)/new-password.tsx) | Choose a new password, after opening the link in a reset email |
 
 ### (onboarding) — first-run preferences capture
 | Path | Purpose |
@@ -69,6 +70,7 @@ Signing in with Google, Facebook or Apple, and two-step verification. The calls 
 - [screens/TwoStepVerification.tsx](../features/auth/screens/TwoStepVerification.tsx) — setting up an authenticator app, and turning it off
 - [hooks/useSocialProviders.ts](../features/auth/hooks/useSocialProviders.ts) — the providers switched on in Supabase
 - [hooks/useAuthenticator.ts](../features/auth/hooks/useAuthenticator.ts) — whether the user has an authenticator app
+- [hooks/useResetLink.ts](../features/auth/hooks/useResetLink.ts) — listens for the link from a password reset email
 
 ### digest — [features/digest/](../features/digest/)
 Feed, story/digest data, personalization ranking, and the Bites compact-digest mode.
@@ -254,6 +256,7 @@ Cross-cutting modules: clients, stores, generic data helpers.
 | [auth/oauth.ts](../lib/auth/oauth.ts) | Signing in on the provider's own page (PKCE) |
 | [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | The iPhone's own Apple sign-in |
 | [auth/mfa.ts](../lib/auth/mfa.ts) | Two-step verification: set up, check a code, turn off |
+| [auth/passwordReset.ts](../lib/auth/passwordReset.ts) | Forgotten passwords: send the email, open its link, save the new password |
 | [auth/signOut.ts](../lib/auth/signOut.ts) | Stops this user's push notifications, then signs out |
 | [auth/deleteAccount.ts](../lib/auth/deleteAccount.ts) | Deletes the account, then signs out; throws if the backend refused |
 | [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter, initialRoute (which screen opens first) |
@@ -282,7 +285,7 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 - [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode prints what differs without writing, used by the CI drift-check job. Tests in [__tests__/](../scripts/__tests__/)
 
 ## Browser E2E — [e2e/](../e2e/)
-- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [auth.spec.ts](../e2e/auth.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
+- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [auth.spec.ts](../e2e/auth.spec.ts), [password-reset.spec.ts](../e2e/password-reset.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
 - [stand-in.mjs](../e2e/stand-in.mjs) — in-memory Supabase stand-in; checks table and column names against `types/supabase.ts`
 - [build.mjs](../e2e/build.mjs), [helpers.ts](../e2e/helpers.ts), [playwright.config.ts](../playwright.config.ts)
 
@@ -315,7 +318,7 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 - [security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md](security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md) — red-team audit + production readiness scorecard & go/no-go
 - [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) — 2026-07-03 full engineering audit (17 categories) + the remediation this sitemap reflects
 - [runbooks/pre-launch-playbook.md](runbooks/pre-launch-playbook.md) — execution steps for the 4 remaining launch conditions (RLS, Sentry, Stripe webhook, IAP, beta)
-- [runbooks/sign-in-providers.md](runbooks/sign-in-providers.md) — switching on Google, Facebook and Apple; two-step verification
+- [runbooks/sign-in-providers.md](runbooks/sign-in-providers.md) — switching on Google, Facebook and Apple; two-step verification; forgotten passwords
 - [runbooks/push-notifications.md](runbooks/push-notifications.md) — setting up push for Android and iPhone, and checking it
 - [runbooks/news-refresh.md](runbooks/news-refresh.md) — the hourly news fetch digests depend on: check, repair, lock
 - [runbooks/MANUAL-LAUNCH-STEPS.md](runbooks/MANUAL-LAUNCH-STEPS.md) — ordered npm/npx manual checklist for the operator (commit, Supabase/Sentry/Stripe/IAP/EAS config, device QA, beta, submit)

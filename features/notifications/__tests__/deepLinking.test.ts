@@ -57,6 +57,10 @@ describe("parseDeepLinkUrl", () => {
     expect(parseDeepLinkUrl("lumi://auth/callback?code=abc")).toBeNull();
   });
 
+  it("leaves a password reset alone", () => {
+    expect(parseDeepLinkUrl("lumi://new-password#access_token=a.b/c&type=recovery")).toBeNull();
+  });
+
   it("falls back to tabs root for unknown segments", () => {
     const result = parseDeepLinkUrl("lumi://unknown/path");
     expect(result?.pathname).toBe("/(tabs)/");

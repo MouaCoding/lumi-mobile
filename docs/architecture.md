@@ -35,7 +35,8 @@ app/
 │   ├── welcome.tsx             # Hero + Get started / Sign in CTAs
 │   ├── sign-up.tsx
 │   ├── sign-in.tsx
-│   └── verify-code.tsx         # Code from an authenticator app, after the password
+│   ├── verify-code.tsx         # Code from an authenticator app, after the password
+│   └── new-password.tsx        # After the link in a reset email
 ├── (onboarding)/               # 3-step flow; inaccessible after onboarding_completed=true
 │   ├── _layout.tsx
 │   ├── topics.tsx              # Step 1 — category multi-select
@@ -81,6 +82,7 @@ app/
 3. `<AuthGate>` reads Zustand and decides redirect:
    - Not authenticated → `/(auth)/welcome`
    - Password right, code still missing → `/(auth)/verify-code`
+   - Came in with a password reset link → `/(auth)/new-password`
    - Authenticated, onboarding incomplete → the first unfinished step (`resumeRoute(onboarding_step)`)
    - Authenticated & onboarded but stuck in `(auth)` / `(onboarding)` → `/(tabs)/`
 
@@ -90,11 +92,15 @@ If the profile can't be loaded, `lib/onboardingCache.ts` says whether this devic
 
 ### Google, Facebook and Apple
 
-`lib/auth/oauth.ts` opens the provider's page and trades the code it gets back for a session. It does this with a second Supabase client that uses PKCE, then hands the session to the main one. The main client can't use PKCE itself: password reset links open in the web app, which wouldn't have the secret. iPhones use Apple's own sheet instead (`lib/auth/appleAuth.ts`).
+`lib/auth/oauth.ts` opens the provider's page and trades the code it gets back for a session. It does this with a second Supabase client that uses PKCE, then hands the session to the main one. The main client can't use PKCE itself: password reset links would stop working five minutes after they were asked for. iPhones use Apple's own sheet instead (`lib/auth/appleAuth.ts`).
 
 ### Two-step verification
 
 `useAuth` asks Supabase whether the session still needs a code before it sets `userId` or loads anything, so every screen and query waits. A renewed token goes through the same check. The database rule that goes with it is a set-up step in [sign-in-providers.md](runbooks/sign-in-providers.md).
+
+### Forgotten passwords
+
+The email's link opens `lumi://new-password` with a session in it. `lib/auth/passwordReset.ts` signs in with that and sets `isChoosingPassword`, which makes AuthGate show the screen for a new password. Someone with two-step verification enters their code first, because Supabase asks for it before it changes a password. The app remembers a hash of the last link: Android hands over the same one again when it restarts the app. The set-up is in [sign-in-providers.md](runbooks/sign-in-providers.md).
 
 ### Signing out
 

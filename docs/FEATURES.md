@@ -118,7 +118,7 @@ Full email/password sign-up and sign-in via Supabase Auth with secure token stor
 **Acceptance Criteria:**
 - Sign-up: validates email format, password min 8 chars; sends confirmation email
 - Sign-in: authenticates via Supabase; redirects to onboarding or feed
-- Forgot password: inline reset flow on sign-in screen
+- Forgot password: asked for on the sign-in screen; the link in the email opens the app to choose a new one
 - JWT stored via `SecureStoreAdapter` with chunking for Android
 
 ---

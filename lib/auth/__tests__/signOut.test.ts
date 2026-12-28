@@ -5,8 +5,8 @@ jest.mock("@/lib/supabase", () => ({
   supabase: {
     auth: {
       getSession: () => Promise.resolve({ data: { session: { access_token: "token" } } }),
-      signOut: () => {
-        mockSteps.push("sign out");
+      signOut: ({ scope }: { scope: string }) => {
+        mockSteps.push(`sign out ${scope}`);
         return Promise.resolve({ error: null });
       },
     },
@@ -32,7 +32,7 @@ describe("signOut", () => {
   it("removes the push token while there is still a session", async () => {
     mockInvoke.mockResolvedValue({ error: null });
     await signOut();
-    expect(mockSteps).toEqual(["remove push token", "sign out"]);
+    expect(mockSteps).toEqual(["remove push token", "sign out global"]);
     expect(mockInvoke).toHaveBeenCalledWith(
       "register-device-token",
       expect.objectContaining({ method: "DELETE" }),
@@ -43,7 +43,7 @@ describe("signOut", () => {
     const warn = jest.spyOn(console, "warn").mockImplementation(() => {});
     mockInvoke.mockResolvedValue({ error: new Error("offline") });
     await signOut();
-    expect(mockSteps).toContain("sign out");
+    expect(mockSteps).toContain("sign out global");
     expect(warn).toHaveBeenCalled();
     warn.mockRestore();
   });

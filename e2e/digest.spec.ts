@@ -8,10 +8,10 @@ const switchTo = (page: Page, style: "Briefing" | "Bites") =>
   page.getByRole("button", { name: style, exact: true }).click();
 
 test("a digest has today's news even when nothing fetched it", async ({ page, request }) => {
-  const email = await startOnboarded(page, request, { selected_topics: ["gaming"] });
+  const email = await startOnboarded(page, request, { selected_topics: ["finance"] });
   await generate(page);
   await expect(page.getByText("Your new digest is here")).toBeVisible();
-  await expect(page.getByText("Your gaming briefing is ready.")).toBeVisible();
+  await expect(page.getByText("Your finance briefing is ready.")).toBeVisible();
 
   const { calls } = await backend(request, email);
   expect(calls.filter((c) => c.name === "ingest")).toHaveLength(1);

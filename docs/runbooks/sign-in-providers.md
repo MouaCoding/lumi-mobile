@@ -1,4 +1,4 @@
-# Google, Facebook and Apple sign-in, and two-step verification
+# Google, Facebook and Apple sign-in, two-step verification and forgotten passwords
 
 **When to run:** switching a sign-in provider on, or its key expires.
 **Pre-reqs:** owner access to the Supabase project (`artjvjteengcypxngkgw`) and an account with each provider.
@@ -10,8 +10,10 @@ The app asks Supabase which providers are on and shows a button for each. Switch
 
 In the Supabase dashboard:
 
-1. Authentication → URL Configuration → Redirect URLs: add `lumi://auth/callback`. For the web version, add its address with `/auth/callback` at the end.
-2. Authentication → Sign In / Providers → Email: switch on **Confirm email**. Supabase joins accounts that share an email address, so an address has to be proven before a provider can be added to it. New users then have to open a link in an email before their first sign-in, and the built-in mail service sends only a few emails an hour: set up your own under Authentication → Emails → SMTP Settings.
+1. Authentication → URL Configuration → Redirect URLs: add `lumi://auth/callback` and `lumi://new-password`. For the web version, add its address twice, with `/auth/callback` and `/new-password` at the end.
+2. On the same page, change the **Site URL** if it still says `http://localhost:3000`. The link in a "Confirm email" message ends there, so it needs a page that exists.
+3. Authentication → Emails → SMTP Settings: set up your own mail service. The built-in one only sends to members of your Supabase team, so nobody else gets a confirmation or a password reset.
+4. Authentication → Sign In / Providers → Email: switch on **Confirm email**. Supabase joins accounts that share an email address, so an address has to be proven before a provider can be added to it. New users then have to open a link in an email before their first sign-in.
 
 Each provider asks where to send people back to. It's the same address for all three:
 
@@ -52,16 +54,25 @@ Switching it on signs the user out on their other devices.
 
 **Someone lost their phone and their key.** Check that they own the account. Then open them under Authentication → Users and choose **Remove MFA factors**. Their password works on its own again.
 
-**The database rule.** [Supabase's guide](https://supabase.com/docs/guides/auth/auth-mfa/totp) has a rule that checks for the code in the database too. Add it together with a code screen in the web app, because users with two-step verification can't use the web app without one.
+**The database rule.** [Supabase's guide](https://supabase.com/docs/guides/auth/auth-mfa/totp) has a rule that checks for the code in the database too. Add it once people have an app version that asks for the code.
+
+## Forgotten passwords
+
+"Forgot password?" on the sign-in screen sends an email. Its link opens the app, which asks for a new password. It needs steps 1 and 3 under "First, once", and an app build made after 2026-12-28.
+
+The link works once, for an hour by default, on a phone that has the app. Someone with two-step verification enters their code before they can choose a password.
 
 ## Check
 
 1. Open the welcome screen. The button is there.
 2. Sign in with a new account: onboarding opens. Sign out and in again: the feed opens.
+3. Ask for a password reset with an address outside your Supabase team. Open the link on the phone: the app asks for a new password.
 
 | What you see | What it means |
 |---|---|
 | No button | The provider is off in Supabase, or the phone is offline |
 | The browser stays open on a web page | `lumi://auth/callback` isn't in the redirect list |
+| No reset email | Supabase still uses its built-in mail service. Authentication → Logs has the reason |
+| The reset link opens a web page | `lumi://new-password` isn't in the redirect list |
 | "didn't work" right away | Wrong secret, or a wrong callback address. Authentication → Logs has the reason |
 | "didn't share your email address" | The user unticked it, or the Facebook app lacks the `email` permission |

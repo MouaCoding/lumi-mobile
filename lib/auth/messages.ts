@@ -3,6 +3,11 @@ export function isValidEmail(email: string): boolean {
   return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim());
 }
 
+/** What's wrong with a password someone is choosing, or "" when it's fine. */
+export function newPasswordError(password: string): string {
+  return password.length >= 8 ? "" : "Use at least 8 characters.";
+}
+
 /**
  * Turns an auth failure into something the user can act on. `fallback` replaces
  * the server's own words when the failure isn't one of the known ones.

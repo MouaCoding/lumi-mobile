@@ -97,7 +97,7 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
   if (!url.startsWith("lumi://")) return null;
 
   const path = url.replace("lumi://", "");
-  const [segment, rawId] = path.split("/");
+  const [segment, rawId] = path.split(/[/?#]/);
   // Only forward the id if it passes the safe-token check; otherwise drop it
   // (or refuse to route, for story which needs a valid id).
   const id = isSafeId(rawId) ? rawId : undefined;
@@ -123,6 +123,8 @@ export function parseDeepLinkUrl(url: string): NavigationTarget | null {
       return { pathname: "/(tabs)/settings" };
     case "auth":
       return null; // the end of a sign-in, which lib/auth/oauth.ts handles
+    case "new-password":
+      return null; // from a reset email, which lib/auth/passwordReset.ts handles
     default:
       return { pathname: "/(tabs)/" };
   }

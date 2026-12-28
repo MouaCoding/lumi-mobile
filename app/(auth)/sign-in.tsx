@@ -6,6 +6,7 @@ import { ArrowLeft } from "@/components/icons";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { supabase } from "@/lib/supabase";
 import { authErrorMessage, isValidEmail } from "@/lib/auth/messages";
+import { sendResetLink } from "@/lib/auth/passwordReset";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
@@ -58,9 +59,8 @@ export default function SignInScreen() {
     }
     setEmailError("");
     try {
-      const { error } = await supabase.auth.resetPasswordForEmail(email.trim());
-      if (error) throw error;
-      setNotice("Check your email. If you have an account, a reset link is on its way.");
+      await sendResetLink(email.trim());
+      setNotice("Check your email. If you have an account, a reset link is on its way. Open it on this device.");
     } catch (err) {
       setFormError(authErrorMessage(err));
     }
