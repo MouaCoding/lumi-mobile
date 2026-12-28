@@ -23,6 +23,10 @@ interface AppState {
   // routes based on the default hasCompletedOnboarding=false before the real
   // value arrives from the database.
   isProfileSynced: boolean;
+  // Signed in, but the code from the authenticator app is still missing.
+  isCodeNeeded: boolean;
+  // Has an email and password, so two-step verification is theirs to set up.
+  hasPassword: boolean;
   hasCompletedOnboarding: boolean;
   // Onboarding steps finished so far (profiles.onboarding_step) — where to resume.
   onboardingStep: number;
@@ -53,6 +57,8 @@ interface AppState {
   setAuthenticated: (v: boolean) => void;
   setAuthInitialized: (v: boolean) => void;
   setProfileSynced: (v: boolean) => void;
+  setCodeNeeded: (v: boolean) => void;
+  setHasPassword: (v: boolean) => void;
   setOnboardingComplete: (v: boolean) => void;
   setOnboardingStep: (step: number) => void;
   setNeedsFirstDigest: (v: boolean) => void;
@@ -92,6 +98,8 @@ export const useAppStore = create<AppState>((set) => ({
   isAuthenticated: false,
   isAuthInitialized: false,
   isProfileSynced: false,
+  isCodeNeeded: false,
+  hasPassword: false,
   hasCompletedOnboarding: false,
   onboardingStep: 0,
   needsFirstDigest: false,
@@ -114,6 +122,8 @@ export const useAppStore = create<AppState>((set) => ({
   setAuthenticated: (v) => set({ isAuthenticated: v }),
   setAuthInitialized: (v) => set({ isAuthInitialized: v }),
   setProfileSynced: (v) => set({ isProfileSynced: v }),
+  setCodeNeeded: (v) => set({ isCodeNeeded: v }),
+  setHasPassword: (v) => set({ hasPassword: v }),
   setOnboardingComplete: (v) => set({ hasCompletedOnboarding: v }),
   setOnboardingStep: (step) => set({ onboardingStep: step }),
   setNeedsFirstDigest: (v) => set({ needsFirstDigest: v }),
@@ -154,6 +164,8 @@ export const useAppStore = create<AppState>((set) => ({
     set({
       isAuthenticated: false,
       isProfileSynced: false,
+      isCodeNeeded: false,
+      hasPassword: false,
       hasCompletedOnboarding: false,
       onboardingStep: 0,
       needsFirstDigest: false,

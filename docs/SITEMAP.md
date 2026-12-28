@@ -15,6 +15,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 |------|---------|
 | [app/_layout.tsx](../app/_layout.tsx) | Root stack; mounts `AuthGate`, providers (Query, Notification, Push, RevenueCat), splash, theme |
 | [app/+not-found.tsx](../app/+not-found.tsx) | 404 screen for unmatched routes |
+| [app/+native-intent.ts](../app/+native-intent.ts) | Keeps the link that ends a browser sign-in from opening a screen |
 
 ### (auth) — unauthenticated flow
 | Path | Purpose |
@@ -23,6 +24,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 | [app/(auth)/welcome.tsx](../app/(auth)/welcome.tsx) | Landing screen with sign-in / sign-up CTAs |
 | [app/(auth)/sign-in.tsx](../app/(auth)/sign-in.tsx) | Email + OAuth sign-in |
 | [app/(auth)/sign-up.tsx](../app/(auth)/sign-up.tsx) | Email + OAuth sign-up |
+| [app/(auth)/verify-code.tsx](../app/(auth)/verify-code.tsx) | Second step of signing in: the code from an authenticator app |
 
 ### (onboarding) — first-run preferences capture
 | Path | Purpose |
@@ -49,6 +51,7 @@ File-based via `expo-router`. Groups in `(parens)` are layout-only (no URL segme
 | [app/digest/[id].tsx](../app/digest/[id].tsx) | Past-digest detail (reached from Archive / notifications) |
 | [app/notifications/index.tsx](../app/notifications/index.tsx) | Notification center inbox |
 | [app/settings/notifications.tsx](../app/settings/notifications.tsx) | Notification preferences + quiet hours |
+| [app/settings/two-step.tsx](../app/settings/two-step.tsx) | Two-step verification: set up, turn off |
 
 Note: `app/settings/topics.tsx`, `tone.tsx`, `schedule.tsx` were removed (2026-07) — they duplicated the settings hub's inline editors and had drifted (different free-tier topic caps). All topic/tone/schedule editing now lives inline in `app/(tabs)/settings.tsx`.
 
@@ -57,6 +60,15 @@ Note: `app/settings/topics.tsx`, `tone.tsx`, `schedule.tsx` were removed (2026-0
 ## Features — [features/](../features/)
 
 Self-contained vertical slices. Each feature owns its hooks, components, stores, services, types, and tests. Cross-feature UI primitives stay in `components/ui/`; cross-cutting infra (Supabase client, Zustand store, query client) stays in `lib/`.
+
+### auth — [features/auth/](../features/auth/)
+Signing in with Google, Facebook or Apple, and two-step verification. The calls to Supabase are in `lib/auth/`.
+
+- [components/SocialSignIn.tsx](../features/auth/components/SocialSignIn.tsx) — "or continue with" and a button per provider, on the welcome, sign-in and sign-up screens
+- [components/CodeInput.tsx](../features/auth/components/CodeInput.tsx) — field for a 6-digit code
+- [screens/TwoStepVerification.tsx](../features/auth/screens/TwoStepVerification.tsx) — setting up an authenticator app, and turning it off
+- [hooks/useSocialProviders.ts](../features/auth/hooks/useSocialProviders.ts) — the providers switched on in Supabase
+- [hooks/useAuthenticator.ts](../features/auth/hooks/useAuthenticator.ts) — whether the user has an authenticator app
 
 ### digest — [features/digest/](../features/digest/)
 Feed, story/digest data, personalization ranking, and the Bites compact-digest mode.
@@ -72,6 +84,7 @@ Feed, story/digest data, personalization ranking, and the Bites compact-digest m
 - [lib/lumiBite.ts](../features/digest/lib/lumiBite.ts) — `pickLumiBite`, the line above the story per tone, one-a-day rule
 - [lib/refreshNews.ts](../features/digest/lib/refreshNews.ts) — has the backend fetch new articles (`ingest`) for topics whose sources are over an hour old
 - [lib/latestDigests.ts](../features/digest/lib/latestDigests.ts) — the newest day's digests and the reading order of their stories
+- [lib/feedWindow.ts](../features/digest/lib/feedWindow.ts) — how old news in the feed may be
 - [lib/refreshFeed.ts](../features/digest/lib/refreshFeed.ts) — reloads everything a new digest can change
 - [stores/lumiBiteStore.ts](../features/digest/stores/lumiBiteStore.ts) — remembers on-device that today's bite was opened or closed
 - [hooks/useBookmarkToggle.ts](../features/digest/hooks/useBookmarkToggle.ts) — `useIsBookmarked` (per-id selector) + optimistic toggle-with-rollback
@@ -96,7 +109,7 @@ Feed, story/digest data, personalization ranking, and the Bites compact-digest m
 - [components/CategoryPill.tsx](../features/digest/components/CategoryPill.tsx) — topic chip
 - [components/bites/](../features/digest/components/bites/) — BitesDigest, BiteCard, BitesToggle, DigestHook, MorselFooter, QuickBites (RFC-013 compact digest)
 
-**Tests:** [__tests__/](../features/digest/__tests__/) — ranking, useDigests (F-1 column-projection regression), useStoriesInfinite (RLS invariant), digestConfig, lumiBite, latestDigests, refreshNews
+**Tests:** [__tests__/](../features/digest/__tests__/) — ranking, useDigests (F-1 column-projection regression), useStoriesInfinite (RLS invariant), digestConfig, lumiBite, latestDigests, feedWindow, refreshNews
 
 ### chat — [features/chat/](../features/chat/)
 AI chat: full-screen "Ask Lumi" tab and the inline digest-config chat panel.
@@ -173,7 +186,7 @@ End-to-end notification system: in-app banners, push (Expo Push), realtime, badg
 - [utils/notificationIcon.ts](../features/notifications/utils/notificationIcon.ts) — `getNotificationIcon` (exhaustive `Record<NotificationType, Icon>`)
 - [utils/analytics.ts](../features/notifications/utils/analytics.ts) — notification events (no-op + dev warning until `initAnalytics()` is wired to a real backend)
 - [types/index.ts](../features/notifications/types/index.ts) — feature types only (runtime logic lives in the utils above)
-- [__tests__/](../features/notifications/__tests__/) — grouping, notificationIcon, deepLinking, notificationStore, pushService, quietHours
+- [__tests__/](../features/notifications/__tests__/) — grouping, notificationIcon, deepLinking, notificationStore, notificationService, NotificationSettings, pushService, quietHours
 
 ---
 
@@ -201,7 +214,7 @@ Cross-feature UI. shadcn-style primitives in `components/ui/`.
 - [Motion.tsx](../components/Motion.tsx) — `Appear`, `Unfold`, `Pop`, `Flip`, `usePressScale`: the app's transitions
 - [icons.ts](../components/icons.ts) — every icon the app uses (Phosphor). Import icons from here
 - [TwoToneIcon.tsx](../components/TwoToneIcon.tsx) — teal and copper icon for topics, tones and channels
-- [GoogleLogo.tsx](../components/GoogleLogo.tsx) — Google's logo in its own colours, for the sign-in button
+- [GoogleLogo.tsx](../components/GoogleLogo.tsx), [FacebookLogo.tsx](../components/FacebookLogo.tsx) — their logos in their own colours, for the sign-in buttons
 - [LumiDialogHost.tsx](../components/LumiDialogHost.tsx) — draws what `showAlert` asks for: a message at the top or a dialog
 - [PageLoadingSpinner.tsx](../components/PageLoadingSpinner.tsx) — Lumi loading
 - [ErrorBoundary.tsx](../components/ErrorBoundary.tsx) — top-level React error catch
@@ -237,8 +250,11 @@ Cross-cutting modules: clients, stores, generic data helpers.
 | [submitOnEnter.ts](../lib/submitOnEnter.ts) | Props that make a multiline message box send on Enter |
 | [onboardingCache.ts](../lib/onboardingCache.ts) | Remembers on-device that a user finished onboarding (offline starts) |
 | [auth/messages.ts](../lib/auth/messages.ts) | Email check + readable auth errors |
-| [auth/googleAuth.ts](../lib/auth/googleAuth.ts) | Google OAuth (expo-auth-session) |
-| [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | Apple Sign-In |
+| [auth/providers.ts](../lib/auth/providers.ts) | Which of Google, Facebook and Apple are switched on in Supabase |
+| [auth/oauth.ts](../lib/auth/oauth.ts) | Signing in on the provider's own page (PKCE) |
+| [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | The iPhone's own Apple sign-in |
+| [auth/mfa.ts](../lib/auth/mfa.ts) | Two-step verification: set up, check a code, turn off |
+| [auth/signOut.ts](../lib/auth/signOut.ts) | Stops this user's push notifications, then signs out |
 | [auth/deleteAccount.ts](../lib/auth/deleteAccount.ts) | Deletes the account, then signs out; throws if the backend refused |
 | [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter, initialRoute (which screen opens first) |
 
@@ -266,7 +282,7 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 - [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode prints what differs without writing, used by the CI drift-check job. Tests in [__tests__/](../scripts/__tests__/)
 
 ## Browser E2E — [e2e/](../e2e/)
-- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
+- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [auth.spec.ts](../e2e/auth.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
 - [stand-in.mjs](../e2e/stand-in.mjs) — in-memory Supabase stand-in; checks table and column names against `types/supabase.ts`
 - [build.mjs](../e2e/build.mjs), [helpers.ts](../e2e/helpers.ts), [playwright.config.ts](../playwright.config.ts)
 
@@ -299,6 +315,8 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 - [security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md](security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md) — red-team audit + production readiness scorecard & go/no-go
 - [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) — 2026-07-03 full engineering audit (17 categories) + the remediation this sitemap reflects
 - [runbooks/pre-launch-playbook.md](runbooks/pre-launch-playbook.md) — execution steps for the 4 remaining launch conditions (RLS, Sentry, Stripe webhook, IAP, beta)
+- [runbooks/sign-in-providers.md](runbooks/sign-in-providers.md) — switching on Google, Facebook and Apple; two-step verification
+- [runbooks/push-notifications.md](runbooks/push-notifications.md) — setting up push for Android and iPhone, and checking it
 - [runbooks/news-refresh.md](runbooks/news-refresh.md) — the hourly news fetch digests depend on: check, repair, lock
 - [runbooks/MANUAL-LAUNCH-STEPS.md](runbooks/MANUAL-LAUNCH-STEPS.md) — ordered npm/npx manual checklist for the operator (commit, Supabase/Sentry/Stripe/IAP/EAS config, device QA, beta, submit)
 - [session-log.md](session-log.md), [implementation-prompt-template.md](implementation-prompt-template.md)

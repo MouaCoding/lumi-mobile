@@ -1,13 +1,20 @@
 import * as AppleAuthentication from "expo-apple-authentication";
 import { supabase } from "@/lib/supabase";
 
-export async function signInWithApple(): Promise<void> {
-  const credential = await AppleAuthentication.signInAsync({
-    requestedScopes: [
-      AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
-      AppleAuthentication.AppleAuthenticationScope.EMAIL,
-    ],
-  });
+/** The iPhone's own Apple sign-in. False when the user backed out. */
+export async function signInWithApple(): Promise<boolean> {
+  let credential: AppleAuthentication.AppleAuthenticationCredential;
+  try {
+    credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+    });
+  } catch (err) {
+    if ((err as { code?: string }).code === "ERR_REQUEST_CANCELED") return false;
+    throw err;
+  }
 
   const { identityToken, fullName } = credential;
   if (!identityToken) throw new Error("Apple did not return an identity token");
@@ -26,4 +33,5 @@ export async function signInWithApple(): Promise<void> {
       .from("profiles")
       .upsert({ id: data.user.id, display_name: displayName }, { onConflict: "id" });
   }
+  return true;
 }

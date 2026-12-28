@@ -27,7 +27,7 @@ Lumi Mobile is the Expo / React Native companion to the Lumi AI-powered personal
 | Category                        | Total | Remaining |
 |---------------------------------|-------|-----------|
 | App Infrastructure & Build      | 5     | 3         |
-| Authentication & Security       | 7     | 3         |
+| Authentication & Security       | 8     | 2         |
 | Onboarding                      | 8     | 0         |
 | Content Feed & Discovery        | 9     | 1         |
 | Story Detail                    | 7     | 1         |
@@ -123,40 +123,24 @@ Full email/password sign-up and sign-in via Supabase Auth with secure token stor
 
 ---
 
-### F007 — OAuth Social Authentication (Google)
-**Priority:** Should Have | **Status:** NOT IMPLEMENTED | **Complexity:** Medium
+### F007 — Sign in with Google or Facebook
+**Priority:** Should Have | **Status:** Implemented, off until configured | **Complexity:** Medium
 
-Users can sign up/in with Google account via `expo-auth-session` + Supabase OAuth.
-
-**Acceptance Criteria:**
-- "Continue with Google" button on welcome screen
-- Opens in-app browser (not native app switch) via `expo-auth-session`
-- Supabase `signInWithOAuth({ provider: 'google' })` handles token exchange
-- On success: existing users go to feed; new users enter onboarding
-- Error states handled (user cancels, network error)
-
-**Technical Considerations:**
-- Requires Google OAuth credentials in Supabase dashboard
-- Requires `scheme` in `app.json` for deep-link callback
-- Android requires SHA-1 fingerprint registration in Google Console
+Buttons on the welcome, sign-in and sign-up screens. The provider's own page opens in a browser inside the app, and Supabase makes the session (PKCE). A button only shows when its provider is switched on in Supabase: see [sign-in-providers.md](runbooks/sign-in-providers.md).
 
 ---
 
-### F008 — OAuth Social Authentication (Apple)
-**Priority:** Should Have | **Status:** NOT IMPLEMENTED | **Complexity:** Medium
+### F008 — Sign in with Apple
+**Priority:** Should Have | **Status:** Implemented, off until configured | **Complexity:** Medium
 
-Users on iOS can sign in with Apple ID via `expo-apple-authentication`.
+The iPhone's own Apple button and sheet; a browser on Android and the web. Apple requires it in an iPhone app that offers Google or Facebook, and it comes first in the list. Same set-up guide as F007.
 
-**Acceptance Criteria:**
-- "Sign in with Apple" button visible on iOS only
-- Uses `expo-apple-authentication` native module (not web flow)
-- Supabase `signInWithIdToken({ provider: 'apple' })` handles token
-- Name captured from Apple on first sign-in (Apple only shares it once)
-- Requires Apple Developer team ID and service ID configured
+---
 
-**Technical Constraints:**
-- Apple requires "Sign in with Apple" if any other social login is offered on iOS (App Store rule)
-- Must be shown above other social options per Apple HIG
+### F008a — Two-step verification
+**Priority:** Should Have | **Status:** Implemented | **Complexity:** Medium
+
+People with an email and password can add an authenticator app in Settings. After the password, signing in takes a 6-digit code, and nothing loads before it's right. The app shows a QR code, a link that opens the authenticator app, and a key to save for when the phone is lost. There are no recovery codes: Supabase's are still experimental.
 
 ---
 
@@ -253,7 +237,7 @@ Topics, tone, and schedule are edited inline in the settings hub (`app/(tabs)/se
 ### F021 — Personalized Digest Feed
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** High
 
-Home tab (`app/(tabs)/index.tsx`): time-of-day greeting, category filter pills, digest summary, featured story, story list with up to 6 main stories, emerging signals, cross-topic insights, actionable takeaways.
+Home tab (`app/(tabs)/index.tsx`), showing the last 2 days (8 for weekly digests), today's stories first: time-of-day greeting, category filter pills, digest summary, featured story, story list with up to 6 main stories, emerging signals, cross-topic insights, actionable takeaways.
 
 ### F021a — Lumi's Bite
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Low
@@ -273,7 +257,7 @@ Tracks conflict-heavy categories (politics, geopolitics, public_safety, crime). 
 ### F024 — Global Importance Override
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Medium
 
-High-importance stories (score > 0.85) from any category are injected regardless of user topic selection.
+High-importance stories (score > 0.85) from any category are injected regardless of user topic selection. Like the rest of the feed, they have to be recent.
 
 ### F025 — Category Filter Pills
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** Low

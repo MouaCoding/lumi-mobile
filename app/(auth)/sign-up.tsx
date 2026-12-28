@@ -10,6 +10,7 @@ import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
 import { FormMessage } from "@/components/ui/FormMessage";
+import { SocialSignIn } from "@/features/auth/components/SocialSignIn";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 export default function SignUpScreen() {
@@ -134,6 +135,8 @@ export default function SignUpScreen() {
             <FormMessage message={notice} tone="info" />
 
             <Button label="Create account" onPress={handleSignUp} loading={loading} />
+
+            <SocialSignIn />
           </View>
 
           <View className="flex-row justify-center mt-8 gap-1">

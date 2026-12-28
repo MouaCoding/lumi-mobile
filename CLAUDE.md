@@ -30,7 +30,7 @@ Single-file test: `npx jest path/to/file.test.ts`.
 - Components PascalCase, hooks `useFoo`, modules camelCase. Files colocate with their feature folder under `features/<name>/`.
 - Tailwind utility classes via NativeWind. Press feedback uses `Pressable` + `active:opacity-*` — never `TouchableOpacity`.
 - Haptics on user-initiated mutations: `Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)`.
-- Never hardcode hex colors in components — use Tailwind tokens from `tailwind.config.js` (or `constants/theme.ts`'s `COLORS` for non-className props like icon `color`). The Google Sign-In button in `app/(auth)/welcome.tsx` and its logo in `components/GoogleLogo.tsx` are a documented exception — those are Google's fixed brand colors, not app tokens.
+- Never hardcode hex colors in components — use Tailwind tokens from `tailwind.config.js` (or `constants/theme.ts`'s `COLORS` for non-className props like icon `color`). The sign-in buttons in `features/auth/components/SocialSignIn.tsx` and the logos in `components/GoogleLogo.tsx` and `components/FacebookLogo.tsx` are a documented exception — those are the providers' fixed brand colors, not app tokens.
 
 ## Architecture rules
 - **Auth gate** (`app/_layout.tsx`): `<AuthGate>` watches `useSegments()` and redirects on every segment change. Adding a new top-level route group requires updating its segment checks.

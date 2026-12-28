@@ -19,6 +19,8 @@ const mockCtl: { authCb: ((event: string, session: unknown) => void | Promise<vo
   authCb: null,
 };
 const mockCanned: Record<string, unknown> = {};
+// What Supabase says about the authenticator app of the user who signs in.
+const mockLevels = { currentLevel: "aal1", nextLevel: "aal1" };
 
 jest.mock("@/lib/supabase", () => {
   const makeBuilder = (table: string) => {
@@ -47,14 +49,14 @@ jest.mock("@/lib/supabase", () => {
           mockCtl.authCb = cb;
           return { data: { subscription: { unsubscribe: jest.fn() } } };
         },
+        mfa: {
+          getAuthenticatorAssuranceLevel: () => Promise.resolve({ data: { ...mockLevels }, error: null }),
+        },
       },
     },
   };
 });
 
-jest.mock("@/features/notifications/services/notificationService", () => ({
-  removeDeviceToken: jest.fn(() => Promise.resolve()),
-}));
 jest.mock("@/features/notifications/stores/notificationStore", () => ({
   useNotificationStore: () => ({ reset: jest.fn() }),
 }));
@@ -64,12 +66,14 @@ import { useAuth } from "../useAuth";
 import { useAppStore } from "@/lib/store";
 import { useChatStore } from "@/features/chat/stores/chatStore";
 import * as Sentry from "@sentry/react-native";
-import { removeDeviceToken } from "@/features/notifications/services/notificationService";
+import { queryClient } from "@/lib/query-client";
 
 const INITIAL_STATE = {
   isAuthenticated: false,
   isAuthInitialized: false,
   isProfileSynced: false,
+  isCodeNeeded: false,
+  hasPassword: false,
   hasCompletedOnboarding: false,
   userName: "",
   userEmail: "",
@@ -97,6 +101,7 @@ const SESSION = {
     id: "user-123",
     email: "ada@example.com",
     user_metadata: { full_name: "Ada Lovelace" },
+    app_metadata: { provider: "email", providers: ["email"] },
   },
 };
 
@@ -122,6 +127,8 @@ beforeEach(() => {
   jest.clearAllMocks();
   mockCtl.authCb = null;
   useAppStore.setState(INITIAL_STATE);
+  queryClient.clear();
+  Object.assign(mockLevels, { currentLevel: "aal1", nextLevel: "aal1" });
   Object.keys(mockCanned).forEach((k) => delete mockCanned[k]);
   Object.assign(mockCanned, {
     profiles: {
@@ -272,7 +279,62 @@ describe("useAuth — regressions", () => {
   });
 });
 
+describe("useAuth — two-step verification", () => {
+  const send = async (event: string, session: unknown = SESSION) => {
+    await act(async () => {
+      await mockCtl.authCb!(event, session);
+    });
+    await flushMicrotasks();
+    await flushMicrotasks();
+  };
+
+  it("keeps the user out until the code is in, also when the session renews itself", async () => {
+    mockLevels.nextLevel = "aal2";
+    mountAuth();
+    for (const event of ["INITIAL_SESSION", "SIGNED_IN", "TOKEN_REFRESHED"]) {
+      await send(event);
+      expect(useAppStore.getState()).toMatchObject({
+        isAuthenticated: false,
+        isCodeNeeded: true,
+        isAuthInitialized: true,
+        userId: null,
+      });
+    }
+
+    mockLevels.currentLevel = "aal2";
+    await send("MFA_CHALLENGE_VERIFIED");
+    expect(useAppStore.getState()).toMatchObject({
+      isAuthenticated: true,
+      isCodeNeeded: false,
+      hasCompletedOnboarding: true,
+      userId: "user-123",
+    });
+  });
+
+  it("knows who has a password to protect", async () => {
+    mountAuth();
+    await send("SIGNED_IN");
+    expect(useAppStore.getState().hasPassword).toBe(true);
+
+    await send("SIGNED_OUT", null);
+    const google = { ...SESSION.user, app_metadata: { provider: "google", providers: ["google"] } };
+    await send("SIGNED_IN", { user: google });
+    expect(useAppStore.getState().hasPassword).toBe(false);
+  });
+});
+
 describe("useAuth — sign out", () => {
+  it("doesn't show the next person who signs in what the last one had loaded", async () => {
+    mountAuth();
+    queryClient.setQueryData(["stories", "infinite", ["ai"], "daily"], ["the last person's news"]);
+    await act(async () => {
+      await mockCtl.authCb!("SIGNED_OUT", null);
+      await mockCtl.authCb!("SIGNED_IN", SESSION);
+    });
+    await flushMicrotasks();
+    expect(queryClient.getQueryData(["stories", "infinite", ["ai"], "daily"])).toBeUndefined();
+  });
+
   it("removes the chat history, so the next person to sign in can't read it", async () => {
     useChatStore.getState().addMessage({ id: "1", role: "user", content: "private", timestamp: 1 });
     mountAuth();
@@ -282,7 +344,7 @@ describe("useAuth — sign out", () => {
     expect(useChatStore.getState().messages).toEqual([]);
   });
 
-  it("clears auth state, removes the device token, and clears the Sentry user on SIGNED_OUT", async () => {
+  it("clears auth state and the Sentry user on SIGNED_OUT", async () => {
     useAppStore.setState({
       isAuthenticated: true,
       userId: "user-123",
@@ -302,6 +364,5 @@ describe("useAuth — sign out", () => {
     expect(s.isPremium).toBe(false);
     expect(s.bookmarks).toEqual([]);
     expect(Sentry.setUser).toHaveBeenCalledWith(null);
-    expect(removeDeviceToken).toHaveBeenCalled();
   });
 });

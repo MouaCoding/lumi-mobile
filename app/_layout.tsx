@@ -6,6 +6,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 import * as SplashScreen from "expo-splash-screen";
+import * as WebBrowser from "expo-web-browser";
 import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { queryClient } from "@/lib/query-client";
@@ -51,6 +52,10 @@ LogBox.ignoreLogs([
 // installed); swallow it so we don't get an unhandled-rejection warning.
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
+// On the web, a Google, Facebook or Apple sign-in ends with this app opening in a
+// popup. This hands the result to the page behind it, which closes the popup.
+WebBrowser.maybeCompleteAuthSession();
+
 function ColorSchemeSync() {
   const isDarkMode = useAppStore((s) => s.isDarkMode);
   const { setColorScheme } = useColorScheme();
@@ -61,7 +66,8 @@ function ColorSchemeSync() {
 }
 
 function AuthGate() {
-  const { isAuthenticated, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, onboardingStep } = useAppStore();
+  const { isAuthenticated, isCodeNeeded, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, onboardingStep } =
+    useAppStore();
   const segments = useSegments();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
@@ -81,7 +87,11 @@ function AuthGate() {
     const inAuthGroup = segments[0] === "(auth)";
     const inOnboarding = segments[0] === "(onboarding)";
 
-    if (!isAuthenticated && !inAuthGroup) {
+    const onCodeScreen = inAuthGroup && segments.at(1) === "verify-code";
+
+    if (!isAuthenticated && isCodeNeeded) {
+      if (!onCodeScreen) router.replace("/(auth)/verify-code");
+    } else if (!isAuthenticated && (!inAuthGroup || onCodeScreen)) {
       router.replace("/(auth)/welcome");
     } else if (isAuthenticated && !hasCompletedOnboarding && !inOnboarding) {
       router.replace(resumeRoute(onboardingStep));
@@ -93,7 +103,7 @@ function AuthGate() {
       router.replace("/(tabs)");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, segments]);
+  }, [isAuthenticated, isCodeNeeded, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, segments]);
 
   return null;
 }
@@ -142,6 +152,10 @@ function RootLayoutInner() {
         />
         <Stack.Screen
           name="settings/notifications"
+          options={{ presentation: "card", animation: "slide_from_right" }}
+        />
+        <Stack.Screen
+          name="settings/two-step"
           options={{ presentation: "card", animation: "slide_from_right" }}
         />
         <Stack.Screen name="+not-found" />

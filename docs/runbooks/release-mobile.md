@@ -17,7 +17,7 @@ This runbook is the canonical path from a green `main` branch to a live store li
 | Google Play Console | play.google.com/console | $25 USD one-time | Personal or Organization. Org accounts now require D-U-N-S + identity verification. |
 | Expo / EAS | expo.dev | Free tier OK to start; paid tier ($19/mo) for priority build queue + larger builds | Houses build infrastructure and credentials. |
 | Apple Push Notifications | developer.apple.com | Included | Need an **APNs Auth Key** (`.p8`) for push. |
-| Firebase / FCM | console.firebase.google.com | Free | Need `google-services.json` + FCM server key for Android push. |
+| Firebase / FCM | console.firebase.google.com | Free | Android push: see [push-notifications.md](push-notifications.md). |
 
 Provisioning gotchas:
 - Apple **Individual** accounts cannot list "Lumi" or any other company-sounding name as the seller — switch to Organization before the listing goes live if branding matters.
@@ -140,7 +140,7 @@ Inspect anytime: `eas credentials -p ios`.
 
 ### Push credentials specifically
 - iOS: `eas credentials -p ios` → **Push Notifications: Manage your Apple Push Notifications Key** → let EAS generate or upload existing `.p8`.
-- Android: place `google-services.json` (download from Firebase Console → Project Settings → Your Apps → Android app) at the path the docs reference. Then set in `app.config.ts` under `android.googleServicesFile: "./google-services.json"` and add it to [.gitignore](../../.gitignore).
+- Android: Firebase's file and key, both given to EAS. Steps in [push-notifications.md](push-notifications.md).
 
 ---
 

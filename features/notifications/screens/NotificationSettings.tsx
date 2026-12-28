@@ -6,6 +6,7 @@ import {
   ScrollView,
   Pressable,
   ActivityIndicator,
+  Platform,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
@@ -18,7 +19,8 @@ import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { NotificationPermissionModal } from "../components/NotificationPermissionModal";
 import { sendTestNotification } from "../services/notificationService";
-import { isRunningInExpoGo, presentLocalNotification } from "../services/pushService";
+import { isRunningInExpoGo, presentLocalNotification, registerForPushNotifications } from "../services/pushService";
+import { showAlert } from "@/lib/dialog";
 import type { DeliveryChannel, NotificationPreferences } from "../types";
 
 export function NotificationSettings() {
@@ -26,7 +28,7 @@ export function NotificationSettings() {
   const insets = useSafeAreaInsets();
   const { iconPrimary } = useThemeColors();
   const { preferences, isSaving, updatePreferencesAsync } = useNotificationPreferences();
-  const { hasPermission } = usePushPermissions();
+  const { checkPermission } = usePushPermissions();
   const [showPermissionModal, setShowPermissionModal] = useState(false);
   const [saveStatus, setSaveStatus] = useState<"idle" | "saved" | "error">("idle");
 
@@ -34,10 +36,13 @@ export function NotificationSettings() {
     key: keyof NotificationPreferences,
     value: boolean,
   ) {
-    // If enabling push and no permission, prompt
-    if (key === "push_enabled" && value && !hasPermission) {
-      setShowPermissionModal(true);
-      return;
+    if (key === "push_enabled" && value && Platform.OS !== "web") {
+      // Asked again each time: it can change in the phone's settings meanwhile.
+      if ((await checkPermission()) !== "granted") {
+        setShowPermissionModal(true);
+        return;
+      }
+      registerForPushNotifications();
     }
 
     try {
@@ -166,12 +171,14 @@ export function NotificationSettings() {
           </Text>
         </View>
 
+        {Platform.OS !== "web" && !isRunningInExpoGo && preferences.push_enabled && <TestPush />}
         {__DEV__ && <TestPanel />}
       </ScrollView>
 
       <NotificationPermissionModal
         visible={showPermissionModal}
         onDismiss={() => setShowPermissionModal(false)}
+        onGranted={() => handleToggle("push_enabled", true)}
       />
     </View>
   );
@@ -227,10 +234,41 @@ function Divider() {
   return <View className="h-px bg-border dark:bg-dark-border mx-4" />;
 }
 
-// Dev-only test panel for exercising each notification channel end-to-end.
-// Visible only in __DEV__ builds. Calls the notifications-insert API so the
-// Realtime subscription, in-app banner, local OS notification, and any
-// backend email/push fan-out all run the way they would in production.
+/** Sends this phone a real push, so the user can see whether they get through. */
+function TestPush() {
+  const [busy, setBusy] = useState(false);
+
+  async function send() {
+    setBusy(true);
+    try {
+      if (!(await registerForPushNotifications({ prompt: true }))) {
+        showAlert("danger", "This phone can't get notifications yet", "Check that they're allowed for Lumi in your phone's settings.");
+      } else if ((await sendTestNotification(["push"])) === "deferred") {
+        showAlert("info", "It's quiet time", "Your quiet hours or weekend mute are holding notifications back.");
+      } else {
+        showAlert("success", "Test sent", "It should be here within a minute.");
+      }
+    } catch {
+      showAlert("danger", "Couldn't send the test", "Please try again in a moment.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Section label="Check">
+      <TestRow
+        label="Send a test notification"
+        description="See if notifications reach this phone"
+        loading={busy}
+        onPress={send}
+      />
+    </Section>
+  );
+}
+
+// Dev-only: sends through one channel at a time, by the same backend function
+// that sends the real ones.
 function TestPanel() {
   const [busy, setBusy] = useState<DeliveryChannel | "local" | null>(null);
   const [lastError, setLastError] = useState<string | null>(null);
@@ -239,7 +277,7 @@ function TestPanel() {
     setBusy(label);
     setLastError(null);
     try {
-      await sendTestNotification({ channels });
+      await sendTestNotification(channels);
     } catch (err) {
       setLastError((err as Error).message);
     } finally {
@@ -279,7 +317,7 @@ function TestPanel() {
       <View className="bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl mx-4 overflow-hidden">
         <TestRow
           label="In-app banner"
-          description="Insert a row with the in_app channel; Realtime fires the banner."
+          description="Realtime shows the banner."
           loading={busy === "in_app"}
           onPress={() => trigger(["in_app"], "in_app")}
         />
@@ -288,8 +326,8 @@ function TestPanel() {
           label={isRunningInExpoGo ? "Push (Realtime → local tray)" : "Push (remote)"}
           description={
             isRunningInExpoGo
-              ? "Inserts a push row; Realtime mirrors it to the system tray."
-              : "Inserts a push row; backend sends via Expo Push."
+              ? "Realtime mirrors it to the system tray."
+              : "The backend sends it via Expo Push."
           }
           loading={busy === "push"}
           onPress={() => trigger(["in_app", "push"], "push")}
@@ -297,7 +335,7 @@ function TestPanel() {
         <Divider />
         <TestRow
           label="Email"
-          description="Inserts an email row; backend fan-out sends it."
+          description="The backend sends it."
           loading={busy === "email"}
           onPress={() => trigger(["in_app", "email"], "email")}
         />
@@ -337,6 +375,7 @@ function TestRow({ label, description, loading, onPress }: TestRowProps) {
     <Pressable
       onPress={onPress}
       disabled={loading}
+      accessibilityRole="button"
       className="flex-row items-center px-4 py-3.5 gap-3 active:opacity-70"
     >
       <View className="flex-1">

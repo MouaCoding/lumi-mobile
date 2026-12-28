@@ -2,6 +2,7 @@ import {
   scoreStory,
   applyFatigueRebalancing,
   buildInterestScores,
+  sortForFeed,
   NEUTRAL_AFFINITY,
 } from "../hooks/ranking";
 
@@ -116,6 +117,24 @@ describe("scoreStory", () => {
 
 // ─── applyFatigueRebalancing ──────────────────────────────────────────────────
 // Per §10 of DIGEST_CONTENT_PHILOSOPHY.md
+
+describe("sortForFeed", () => {
+  const hoursAgo = (h: number) => new Date(NOW - h * 3_600_000).toISOString();
+
+  // Regression: importance outweighed age, so a new digest came out below
+  // yesterday's bigger stories.
+  it("puts today's stories before yesterday's, however important those are", () => {
+    const fresh = makeStory({ id: "fresh", importance_score: 0.4, published_at: hoursAgo(1) });
+    const big = makeStory({ id: "big", importance_score: 1, published_at: hoursAgo(30) });
+    expect(sortForFeed([big, fresh], {}, NOW).map((s) => s.id)).toEqual(["fresh", "big"]);
+  });
+
+  it("ranks by score within the same day", () => {
+    const minor = makeStory({ id: "minor", importance_score: 0.4, published_at: hoursAgo(1) });
+    const major = makeStory({ id: "major", importance_score: 0.9, published_at: hoursAgo(20) });
+    expect(sortForFeed([minor, major], {}, NOW).map((s) => s.id)).toEqual(["major", "minor"]);
+  });
+});
 
 describe("applyFatigueRebalancing", () => {
   const conflictStory = (id: string) =>

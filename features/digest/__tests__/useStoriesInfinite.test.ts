@@ -93,6 +93,16 @@ describe("useStoriesInfinite — feed query", () => {
     expect(captured.data?.pages[0].items).toEqual(mockResult.data);
   });
 
+  // Regression: with no age limit, months-old stories filled the feed, for new
+  // accounts too, because digests are shared by everyone who follows a topic.
+  it("only asks for stories from the last two days", async () => {
+    await renderStories(["ai"]);
+    const cutoff = calls.find((c) => c.method === "gte");
+    expect(cutoff?.args[0]).toBe("published_at");
+    const hours = (Date.now() - Date.parse(String(cutoff?.args[1]))) / 3_600_000;
+    expect(hours).toBeCloseTo(48, 1);
+  });
+
   it("does not query at all when no categories are selected (enabled guard)", async () => {
     await renderStories([]);
     expect(calls).toHaveLength(0);

@@ -13,6 +13,7 @@ import {
   FATIGUE_INJECT_THRESHOLD,
   FATIGUE_OVERRIDE_THRESHOLD,
   NOVELTY_DECAY_HOURS,
+  TODAY_HOURS,
   WEIGHT_DIVERSITY,
   WEIGHT_IMPORTANCE,
   WEIGHT_INTEREST,
@@ -137,9 +138,8 @@ export function useRankedStories<T extends Rankable>(
       }
     }
 
-    // 3. Sort by weighted score (compute once per story rather than per comparison)
-    const scores = new Map<T, number>(pool.map((s) => [s, scoreStory(s, interestScores, now)]));
-    const scored = [...pool].sort((a, b) => scores.get(b)! - scores.get(a)!);
+    // 3. Today's stories first, then by weighted score
+    const scored = sortForFeed(pool, interestScores, now);
 
     // 4. Fatigue-based content rebalancing (§10)
     if (activeFatigue >= FATIGUE_INJECT_THRESHOLD) {
@@ -149,6 +149,28 @@ export function useRankedStories<T extends Rankable>(
     return scored;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [stories, seenIds, globalStories, activeFatigue, interestScores]);
+}
+
+/** Best score first, with today's stories before yesterday's. */
+export function sortForFeed<T extends Rankable>(
+  stories: T[],
+  interestScores: Record<string, number>,
+  now: number,
+): T[] {
+  const todayFrom = now - TODAY_HOURS * 3_600_000;
+  const rank = new Map(
+    stories.map((s) => [
+      s,
+      {
+        isToday: !!s.published_at && Date.parse(s.published_at) >= todayFrom ? 1 : 0,
+        score: scoreStory(s, interestScores, now),
+      },
+    ]),
+  );
+  return [...stories].sort((a, b) => {
+    const [ra, rb] = [rank.get(a)!, rank.get(b)!];
+    return rb.isToday - ra.isToday || rb.score - ra.score;
+  });
 }
 
 /**

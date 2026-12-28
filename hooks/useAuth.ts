@@ -1,15 +1,25 @@
 import { useEffect, useRef } from "react";
-import { removeDeviceToken } from "@/features/notifications/services/notificationService";
 import { useNotificationStore } from "@/features/notifications/stores/notificationStore";
+import { needsCode } from "@/lib/auth/mfa";
+import { queryClient } from "@/lib/query-client";
 import { supabase } from "@/lib/supabase";
 import { useAppStore } from "@/lib/store";
 import { rememberOnboarded, wasOnboarded } from "@/lib/onboardingCache";
 import { ensureProfileForUser, loadUserPreferences } from "@/features/preferences/lib/userPreferences";
 import { useChatStore } from "@/features/chat/stores/chatStore";
-import type { Session } from "@supabase/supabase-js";
+import type { AuthChangeEvent, Session } from "@supabase/supabase-js";
 import * as Sentry from "@sentry/react-native";
 
 const SUBSCRIPTION_CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+
+// A renewed token counts too: after an offline start it's the first sign of who
+// the user is. For someone already signed in, none of these does anything.
+const STARTS_SESSION = new Set<AuthChangeEvent>([
+  "INITIAL_SESSION",
+  "SIGNED_IN",
+  "MFA_CHALLENGE_VERIFIED",
+  "TOKEN_REFRESHED",
+]);
 
 /** False once the user has signed out or switched, so late responses are dropped. */
 const isCurrentUser = (userId: string) => useAppStore.getState().userId === userId;
@@ -19,6 +29,8 @@ export function useAuth() {
     setAuthenticated,
     setAuthInitialized,
     setProfileSynced,
+    setCodeNeeded,
+    setHasPassword,
     setUserName,
     setUserEmail,
     setUserId,
@@ -43,6 +55,17 @@ export function useAuth() {
     const state = useAppStore.getState();
     if (state.userId === session.user.id && state.isAuthInitialized) return;
 
+    // The password was right, but the code from the authenticator app is still
+    // to come. AuthGate asks for it, and nothing loads before that.
+    if (await needsCode()) {
+      setCodeNeeded(true);
+      return;
+    }
+
+    // What the last person had loaded isn't for this one. The sign-in screen's
+    // own data is in use, so it stays.
+    queryClient.removeQueries({ type: "inactive" });
+
     const user = session.user;
     const displayName =
       user.user_metadata?.full_name ??
@@ -55,6 +78,8 @@ export function useAuth() {
     // complete, which prevents AuthGate from routing based on the default
     // hasCompletedOnboarding=false before the real value arrives.
     setAuthenticated(true);
+    setCodeNeeded(false);
+    setHasPassword(user.app_metadata?.providers?.includes("email") ?? false);
     setUserId(user.id);
     // Tag Sentry events with the user's UUID only. beforeSend in Sentry.init
     // strips any email/username/IP as a backstop, so no PII reaches Sentry.
@@ -208,7 +233,7 @@ export function useAuth() {
       // Keep this callback synchronous. Supabase waits for it while holding its
       // auth lock, and every query needs that lock, so awaiting one in here can
       // deadlock. Hence the timer: the sync starts after the callback returns.
-      if (session && (event === "INITIAL_SESSION" || event === "SIGNED_IN")) {
+      if (session && STARTS_SESSION.has(event)) {
         setTimeout(() => {
           enqueuedSyncUserData(session)
             .catch((err) => console.error(`[useAuth] ${event} sync failed:`, err))
@@ -223,12 +248,9 @@ export function useAuth() {
         clearTimeout(safety);
         setAuthInitialized(true);
         setProfileSynced(true);
-      } else if (event === "TOKEN_REFRESHED" && session) {
-        setAuthenticated(true);
       } else if (event === "SIGNED_OUT") {
         Sentry.setUser(null);
         resetNotifications();
-        removeDeviceToken().catch(() => {}); // best-effort token cleanup
         useChatStore.getState().clearHistory(); // stored on the device, not per account
         storeSignOut();
       }

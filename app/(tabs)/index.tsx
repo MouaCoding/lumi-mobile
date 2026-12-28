@@ -26,6 +26,7 @@ import { GenerateButton } from "@/features/digest/components/GenerateButton";
 import { DigestSection } from "@/features/digest/components/DigestSection";
 import { EmergingSignalCard } from "@/features/digest/components/EmergingSignalCard";
 import { ActionableTakeaway } from "@/features/digest/components/ActionableTakeaway";
+import { isCurrentDigest } from "@/features/digest/lib/feedWindow";
 import { latestDigests } from "@/features/digest/lib/latestDigests";
 import { refreshFeed } from "@/features/digest/lib/refreshFeed";
 import { parseEmergingSignals, parseTakeaways } from "@/features/digest/types/digestJson";
@@ -54,11 +55,6 @@ function greeting(name?: string) {
   const h = new Date().getHours();
   const time = h < 12 ? "Good morning" : h < 17 ? "Good afternoon" : "Good evening";
   return name ? `${time}, ${name.split(" ")[0]}` : time;
-}
-
-/** A digest counts as current for two days, which also absorbs time zones. */
-function isCurrent(digestDate: string | undefined): boolean {
-  return !!digestDate && Date.now() - Date.parse(digestDate) < 48 * 3_600_000;
 }
 
 function feedSubtitle(fatigue: number, isGenerating: boolean, hasDigest: boolean): string {
@@ -90,6 +86,9 @@ export default function FeedScreen() {
 
   const filteredTopics = activeCategory ? [activeCategory] : userTopics;
 
+  // Daily wins when both are on; weekly only when daily is off.
+  const digestType = preferences.dailyDigest || !preferences.weeklyDeepDive ? "daily" : "weekly";
+
   const {
     data: infiniteData,
     isLoading,
@@ -98,17 +97,18 @@ export default function FeedScreen() {
     fetchNextPage,
     hasNextPage,
     isFetchingNextPage,
-  } = useStoriesInfinite(filteredTopics);
+  } = useStoriesInfinite(filteredTopics, digestType);
 
   const rawStories = useMemo(
     () => infiniteData?.pages.flatMap((page) => page.items) ?? [],
     [infiniteData],
   );
 
-  // Daily wins when both are on; weekly only when daily is off.
-  const digestType = preferences.dailyDigest || !preferences.weeklyDeepDive ? "daily" : "weekly";
   const { data: digests } = useDigests(userTopics, digestType);
-  const { data: globalImportantStories } = useGlobalImportantStories(GLOBAL_IMPORTANCE_THRESHOLD);
+  const { data: globalImportantStories } = useGlobalImportantStories(
+    GLOBAL_IMPORTANCE_THRESHOLD,
+    digestType,
+  );
   const { data: seenIds, isLoading: isHistoryLoading } = useRecentlyViewedStoryIds(userId);
 
   const { isLoading: areInterestsLoading } = useInterestScores();
@@ -169,8 +169,10 @@ export default function FeedScreen() {
   const dateLabel = new Date().toLocaleDateString("en-US", {
     weekday: "long", month: "long", day: "numeric",
   });
-  const latest = useMemo(() => latestDigests(digests ?? []), [digests]);
-  const currentDigest = latest[0];
+  const latest = useMemo(
+    () => latestDigests((digests ?? []).filter((d) => isCurrentDigest(d, digestType))),
+    [digests, digestType],
+  );
   const summaries = latest.filter((d) => d.top_summary);
   const digestIds = useMemo(() => latest.map((d) => d.id), [latest]);
 
@@ -242,7 +244,7 @@ export default function FeedScreen() {
             funFactSourceUrl={morsel?.fun_fact_source_url}
             dateLabel={dateLabel}
             greetingText={greeting(userName)}
-            subtitle={feedSubtitle(fatigueLevel, isGenerating, isCurrent(currentDigest?.digest_date))}
+            subtitle={feedSubtitle(fatigueLevel, isGenerating, latest.length > 0)}
             toggle={<BitesToggle value={preferences.digestStyle} onChange={handleStyleChange} />}
             bite={biteCard}
             biteId={bite?.id}
@@ -266,7 +268,7 @@ export default function FeedScreen() {
           {greeting(userName)}
         </Text>
         <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
-          {feedSubtitle(fatigueLevel, isGenerating, isCurrent(currentDigest?.digest_date))}
+          {feedSubtitle(fatigueLevel, isGenerating, latest.length > 0)}
         </Text>
         {fatigueLevel >= FATIGUE_CAP_THRESHOLD && (
           <View className="mt-2 flex-row items-center gap-1.5 self-start bg-accent/10 px-2.5 py-1 rounded-full">
@@ -453,7 +455,7 @@ export default function FeedScreen() {
       {/* Pagination footer */}
       {isFetchingNextPage && <PageLoadingSpinner />}
       {!isLoading && !hasNextPage && mainStories.length > 0 && (
-        <EndNote message="That's all your news for now." />
+        <EndNote message="That's all your news for now. Older digests are in your Archive." />
       )}
 
       <View className="h-8" />

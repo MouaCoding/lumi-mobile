@@ -23,6 +23,8 @@ export const WEIGHT_NOVELTY = 0.1;
 export const WEIGHT_DIVERSITY = 0.1;
 
 export const NOVELTY_DECAY_HOURS = 48;
+/** Stories newer than this come first in the feed, whatever their score. */
+export const TODAY_HOURS = 24;
 export const DIVERSITY_SOURCE_CAP = 3; // source_count above this gets no extra diversity boost
 
 export const CONFIDENCE_MULTIPLIER: Record<string, number> = {

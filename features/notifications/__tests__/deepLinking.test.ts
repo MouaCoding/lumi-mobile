@@ -53,6 +53,10 @@ describe("parseDeepLinkUrl", () => {
     expect(result?.pathname).toBe("/(tabs)/settings");
   });
 
+  it("leaves the end of a sign-in alone", () => {
+    expect(parseDeepLinkUrl("lumi://auth/callback?code=abc")).toBeNull();
+  });
+
   it("falls back to tabs root for unknown segments", () => {
     const result = parseDeepLinkUrl("lumi://unknown/path");
     expect(result?.pathname).toBe("/(tabs)/");
