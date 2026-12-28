@@ -1,0 +1,67 @@
+# What "eas build" leaves out of the upload. It is used INSTEAD of .gitignore, so
+# the first part repeats those rules: add new ones to both files.
+
+# Learn more https://docs.github.com/en/get-started/getting-started-with-git/ignoring-files
+
+# dependencies
+node_modules/
+
+# Expo
+.expo/
+dist/
+dist_test/
+web-build/
+expo-env.d.ts
+
+# Native
+*.orig.*
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Metro
+.metro-health-check*
+
+# debug
+npm-debug.*
+yarn-debug.*
+yarn-error.*
+
+# macOS
+.DS_Store
+*.pem
+
+# local env files
+.env*.local
+.env
+
+# EAS / store credentials — never commit
+google-services.json
+google-play-service-account.json
+AuthKey_*.p8
+*.aab
+*.ipa
+
+# typescript
+*.tsbuildinfo
+
+# IDE
+.vscode/
+.idea/
+
+# Browser end-to-end tests
+dist-e2e/
+test-results/
+playwright-report/
+
+# HyperFrames working files (animations/lumi)
+.hyperframes/
+
+# Not needed to build the app. The links in .claude/skills also stop the upload on
+# Windows, which does not let the EAS CLI copy them.
+.agents/
+.claude/
+skills-lock.json
+images/

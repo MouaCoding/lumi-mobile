@@ -46,13 +46,9 @@ From [lumi-mobile/](../../):
 eas init                 # creates an EAS project, prints a projectId
 ```
 
-Copy the printed `projectId` into the local `.env` as `EAS_PROJECT_ID=...`. It's already wired into [app.config.ts:59](../../app.config.ts#L59) via `process.env.EAS_PROJECT_ID`.
+Done 2026-12-28: the project is `@mouacoding/lumi-mobile`, and its ID is the default in [app.config.ts](../../app.config.ts). Set `EAS_PROJECT_ID` only to build under another Expo project.
 
-For CI / EAS Build itself, add it as an EAS secret instead of relying on a local file:
-
-```powershell
-eas secret:create --scope project --name EAS_PROJECT_ID --value <projectId>
-```
+The `preview` profile sets `SENTRY_DISABLE_AUTO_UPLOAD`, because the build fails without a Sentry login. Remove it once `SENTRY_AUTH_TOKEN`, `SENTRY_ORG` and `SENTRY_PROJECT` are set on EAS.
 
 ---
 

@@ -278,6 +278,7 @@ Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README]
 ## Config (root)
 - [app.config.ts](../app.config.ts) — Expo dynamic config; reads `EXPO_PUBLIC_*` env (RevenueCat keys, Supabase, Sentry, EAS project id)
 - [app.json](../app.json) — Expo static config
+- [eas.json](../eas.json) — phone build profiles; [.easignore](../.easignore) — what a build does not upload (used instead of `.gitignore`)
 - [babel.config.js](../babel.config.js), [metro.config.js](../metro.config.js), [tailwind.config.js](../tailwind.config.js)
 - [eslint.config.js](../eslint.config.js) (flat: expo config + `eslint-plugin-unused-imports` + `no-explicit-any` warn), [tsconfig.json](../tsconfig.json) (strict)
 - [.prettierrc.json](../.prettierrc.json), [.prettierignore](../.prettierignore) — formatting config (`npm run format` / `format:check`); not yet applied repo-wide

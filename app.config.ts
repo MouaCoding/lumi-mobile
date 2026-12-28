@@ -72,7 +72,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     revenueCatIosKey: process.env.EXPO_PUBLIC_RC_IOS_KEY,
     revenueCatAndroidKey: process.env.EXPO_PUBLIC_RC_ANDROID_KEY,
     eas: {
-      projectId: process.env.EAS_PROJECT_ID ?? "",
+      // @mouacoding/lumi-mobile on expo.dev. Not a secret: it ships in the app.
+      projectId: process.env.EAS_PROJECT_ID ?? "ca927b2d-5fb6-4953-9d9d-2a4e5e4969e8",
     },
   },
 });
