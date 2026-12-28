@@ -25,6 +25,8 @@ interface AppState {
   isProfileSynced: boolean;
   // Signed in, but the code from the authenticator app is still missing.
   isCodeNeeded: boolean;
+  // Came in with a password reset link and hasn't chosen a new password yet.
+  isChoosingPassword: boolean;
   // Has an email and password, so two-step verification is theirs to set up.
   hasPassword: boolean;
   hasCompletedOnboarding: boolean;
@@ -58,6 +60,7 @@ interface AppState {
   setAuthInitialized: (v: boolean) => void;
   setProfileSynced: (v: boolean) => void;
   setCodeNeeded: (v: boolean) => void;
+  setChoosingPassword: (v: boolean) => void;
   setHasPassword: (v: boolean) => void;
   setOnboardingComplete: (v: boolean) => void;
   setOnboardingStep: (step: number) => void;
@@ -99,6 +102,7 @@ export const useAppStore = create<AppState>((set) => ({
   isAuthInitialized: false,
   isProfileSynced: false,
   isCodeNeeded: false,
+  isChoosingPassword: false,
   hasPassword: false,
   hasCompletedOnboarding: false,
   onboardingStep: 0,
@@ -123,6 +127,7 @@ export const useAppStore = create<AppState>((set) => ({
   setAuthInitialized: (v) => set({ isAuthInitialized: v }),
   setProfileSynced: (v) => set({ isProfileSynced: v }),
   setCodeNeeded: (v) => set({ isCodeNeeded: v }),
+  setChoosingPassword: (v) => set({ isChoosingPassword: v }),
   setHasPassword: (v) => set({ hasPassword: v }),
   setOnboardingComplete: (v) => set({ hasCompletedOnboarding: v }),
   setOnboardingStep: (step) => set({ onboardingStep: step }),
@@ -165,6 +170,7 @@ export const useAppStore = create<AppState>((set) => ({
       isAuthenticated: false,
       isProfileSynced: false,
       isCodeNeeded: false,
+      isChoosingPassword: false,
       hasPassword: false,
       hasCompletedOnboarding: false,
       onboardingStep: 0,

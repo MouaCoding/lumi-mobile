@@ -32,6 +32,15 @@ export async function signIn(page: Page, email: string, password = PASSWORD) {
   await page.getByRole("button", { name: "Sign in", exact: true }).click();
 }
 
+/** Asks for a password reset on the sign-in screen. Returns the link from the email. */
+export async function askForResetLink(page: Page, request: APIRequestContext, email: string): Promise<string> {
+  await page.getByRole("button", { name: "I already have an account" }).click();
+  await page.getByLabel("Email").fill(email);
+  await page.getByRole("button", { name: "Forgot password?" }).click();
+  await expect(page.getByText("a reset link is on its way")).toBeVisible();
+  return (await (await request.get(`/__test/email?to=${encodeURIComponent(email)}`)).json()).link;
+}
+
 /** Signs in as a new user who has already finished onboarding. */
 export async function startOnboarded(
   page: Page,

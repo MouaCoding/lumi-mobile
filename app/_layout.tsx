@@ -11,6 +11,7 @@ import { StatusBar } from "expo-status-bar";
 import { useColorScheme } from "nativewind";
 import { queryClient } from "@/lib/query-client";
 import { useAppStore } from "@/lib/store";
+import { useResetLink } from "@/features/auth/hooks/useResetLink";
 import { useAuth } from "@/hooks/useAuth";
 import { resumeRoute } from "@/features/onboarding/lib/steps";
 import { NotificationProvider } from "@/features/notifications/providers/NotificationProvider";
@@ -66,8 +67,15 @@ function ColorSchemeSync() {
 }
 
 function AuthGate() {
-  const { isAuthenticated, isCodeNeeded, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, onboardingStep } =
-    useAppStore();
+  const {
+    isAuthenticated,
+    isCodeNeeded,
+    isChoosingPassword,
+    isAuthInitialized,
+    isProfileSynced,
+    hasCompletedOnboarding,
+    onboardingStep,
+  } = useAppStore();
   const segments = useSegments();
   const router = useRouter();
   const navigationRef = useNavigationContainerRef();
@@ -88,11 +96,14 @@ function AuthGate() {
     const inOnboarding = segments[0] === "(onboarding)";
 
     const onCodeScreen = inAuthGroup && segments.at(1) === "verify-code";
+    const onPasswordScreen = inAuthGroup && segments.at(1) === "new-password";
 
     if (!isAuthenticated && isCodeNeeded) {
       if (!onCodeScreen) router.replace("/(auth)/verify-code");
-    } else if (!isAuthenticated && (!inAuthGroup || onCodeScreen)) {
+    } else if (!isAuthenticated && (!inAuthGroup || onCodeScreen || onPasswordScreen)) {
       router.replace("/(auth)/welcome");
+    } else if (isAuthenticated && isChoosingPassword) {
+      if (!onPasswordScreen) router.replace("/(auth)/new-password");
     } else if (isAuthenticated && !hasCompletedOnboarding && !inOnboarding) {
       router.replace(resumeRoute(onboardingStep));
     } else if (isAuthenticated && hasCompletedOnboarding && (inAuthGroup || inOnboarding)) {
@@ -103,13 +114,14 @@ function AuthGate() {
       router.replace("/(tabs)");
     }
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isAuthenticated, isCodeNeeded, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, segments]);
+  }, [isAuthenticated, isCodeNeeded, isChoosingPassword, isAuthInitialized, isProfileSynced, hasCompletedOnboarding, segments]);
 
   return null;
 }
 
 function RootLayoutInner() {
   useAuth();
+  useResetLink();
   const { isAuthInitialized, isDarkMode, isAuthenticated, userName } = useAppStore();
   const [splashDone, setSplashDone] = useState(false);
 

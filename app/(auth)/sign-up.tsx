@@ -5,7 +5,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { ArrowLeft } from "@/components/icons";
 import { LumiAnimation } from "@/components/LumiAnimation";
 import { supabase } from "@/lib/supabase";
-import { authErrorMessage, isValidEmail } from "@/lib/auth/messages";
+import { authErrorMessage, isValidEmail, newPasswordError } from "@/lib/auth/messages";
 import { Input } from "@/components/ui/Input";
 import { PasswordInput } from "@/components/ui/PasswordInput";
 import { Button } from "@/components/ui/Button";
@@ -30,7 +30,7 @@ export default function SignUpScreen() {
   const handleSignUp = async () => {
     if (loading) return;
     const nextEmailError = isValidEmail(email) ? "" : "Enter a valid email address.";
-    const nextPasswordError = password.length >= 8 ? "" : "Use at least 8 characters.";
+    const nextPasswordError = newPasswordError(password);
     setEmailError(nextEmailError);
     setPasswordError(nextPasswordError);
     setFormError(null);

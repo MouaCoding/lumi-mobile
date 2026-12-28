@@ -20,8 +20,8 @@ function ensureWebCrypto(): void {
  * A client for the trip through the browser only. With PKCE the app gets back a
  * code that is useless without the secret kept here, so another app that also
  * claims lumi:// gains nothing by catching it. The main client can't use PKCE:
- * its password reset links are opened by the web app, which doesn't have the
- * secret.
+ * its password reset links would stop working five minutes after they were
+ * asked for.
  */
 function createBrowserClient() {
   ensureWebCrypto();

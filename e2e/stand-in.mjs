@@ -77,9 +77,9 @@ for (const topic of ["ai", "technology", "finance", "startups", "politics", "spo
   db.digest_stories.push({ id: randomUUID(), digest_id: digest.id, story_id: story.id, display_order: 0 });
 }
 
-// Like the live backend: no source covers finance or business, and nothing has
-// fetched the others for months. generate-digest only reads the last day's news.
-for (const [topic, count] of Object.entries({ ai: 2, technology: 3, startups: 1, politics: 1, sports: 1, gaming: 1, science: 1 })) {
+// Like the live backend: not every topic has a source (business has none), and
+// nothing has fetched the others for months. generate-digest only reads the last day's news.
+for (const [topic, count] of Object.entries({ ai: 2, technology: 3, finance: 1, startups: 1, politics: 1, sports: 1, gaming: 1, science: 1 })) {
   for (let i = 1; i <= count; i++) {
     db.sources.push({ id: randomUUID(), name: `${topic} source ${i}`, category_slug: topic, status: "active", last_fetched_at: hoursAgo(24 * 140) });
   }
@@ -112,15 +112,15 @@ function session({ password: _password, ...user }, aal = "aal1") {
     token_type: "bearer", expires_in: 3600, expires_at: exp, refresh_token: `${aal}-${user.id}`, user,
   };
 }
-function userFrom(req) {
+function claimsFrom(req) {
   try {
     const token = (req.headers.authorization ?? "").replace(/^Bearer /, "");
-    const { sub } = JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
-    return users.find((u) => u.id === sub) ?? null;
+    return JSON.parse(Buffer.from(token.split(".")[1], "base64url").toString());
   } catch {
-    return null;
+    return {};
   }
 }
+const userFrom = (req) => users.find((u) => u.id === claimsFrom(req).sub) ?? null;
 
 // ─── signing in with Google, Facebook or Apple ───────────────────────────────
 const codes = new Map(); // code → { user, challenge }
@@ -141,6 +141,39 @@ function exchangeCode({ auth_code, code_verifier }) {
   codes.delete(auth_code);
   const challenge = createHash("sha256").update(code_verifier ?? "").digest("base64url");
   return entry?.challenge === challenge ? entry.user : undefined;
+}
+
+// ─── forgotten passwords ─────────────────────────────────────────────────────
+const resets = new Map(); // token → user, until the link is used
+const emails = new Map(); // address → the link in the last email
+
+function sendResetLink(email, redirectTo) {
+  const user = users.find((u) => u.email === email);
+  if (!user) return; // the real one doesn't say so either
+  const token = randomUUID();
+  resets.set(token, user);
+  emails.set(email, `/auth/v1/verify?${new URLSearchParams({ token, type: "recovery", redirect_to: redirectTo })}`);
+}
+/** Where the link in the email leads. A link works once. */
+function followResetLink(params) {
+  const user = resets.get(params.get("token"));
+  resets.delete(params.get("token"));
+  const { access_token, refresh_token } = user ? session(user) : {};
+  const result = user
+    ? { access_token, expires_in: "3600", refresh_token, token_type: "bearer", type: "recovery" }
+    : { error: "access_denied", error_code: "otp_expired", error_description: "Email link is invalid or has expired" };
+  return `${params.get("redirect_to")}#${new URLSearchParams(result)}`;
+}
+function updateUser({ password }, user, aal) {
+  if (!user) throw new HttpError(401, "Not signed in");
+  if (user.factors.some((f) => f.status === "verified") && aal !== "aal2") {
+    throw new HttpError(401, "AAL2 session is required to update email or password when MFA is enabled.", "insufficient_aal");
+  }
+  if (password === user.password) {
+    throw new HttpError(422, "New password should be different from the old password.", "same_password");
+  }
+  user.password = password;
+  return session(user).user;
 }
 
 // ─── authenticator apps ──────────────────────────────────────────────────────
@@ -381,6 +414,7 @@ createServer(async (req, res) => {
 
     if (path === "/__test/health") return send(200, { ok: true });
     if (path === "/__test/users") { createUser(body); return send(200, {}); }
+    if (path === "/__test/email") return send(200, { link: emails.get(url.searchParams.get("to")) ?? null });
     if (path === "/__test/state") {
       const email = url.searchParams.get("email"), target = users.find((u) => u.email === email);
       return send(200, {
@@ -412,6 +446,9 @@ createServer(async (req, res) => {
       return send(200, session(target, aal));
     }
     if (path.startsWith("/auth/v1/factors")) return send(200, factors(req.method, path.split("/").slice(4), body, user));
+    if (path === "/auth/v1/recover") { sendResetLink(body.email, url.searchParams.get("redirect_to")); return send(200, {}); }
+    if (path === "/auth/v1/verify") return send(303, undefined, { location: followResetLink(url.searchParams) });
+    if (path === "/auth/v1/user" && req.method === "PUT") return send(200, updateUser(body, user, claimsFrom(req).aal));
     if (path === "/auth/v1/user") return user ? send(200, session(user).user) : send(401, { msg: "Not signed in" });
     if (path === "/auth/v1/logout") return send(204);
     if (path.startsWith("/auth/v1/")) return send(200, {});
