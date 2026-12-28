@@ -2,8 +2,12 @@ import { useState, useCallback } from "react";
 import * as Haptics from "expo-haptics";
 import { supabase } from "@/lib/supabase";
 import { queryClient } from "@/lib/query-client";
+import { CATEGORIES } from "@/constants/categories";
+import { refreshFeed } from "@/features/digest/lib/refreshFeed";
+import { refreshNews } from "@/features/digest/lib/refreshNews";
 import { NOTIFICATIONS_QUERY_KEY } from "@/features/notifications/hooks/useNotifications";
 import { UNREAD_COUNT_QUERY_KEY } from "@/features/notifications/hooks/useUnreadNotifications";
+import { showAlert, type LumiTone } from "@/lib/dialog";
 
 export interface GenerateResult {
   succeeded: number;
@@ -27,9 +31,26 @@ export interface GenerateOptions {
   isFirstDigest?: boolean;
 }
 
+/** One request makes at most this many digests. */
+const MAX_TOPICS = 5;
+
+/** What the backend said about a request it turned down, if anything. */
+async function readFailure(error: unknown): Promise<{ type?: string; creditsLimit?: number }> {
+  const response = (error as { context?: Partial<Response> } | null)?.context;
+  try {
+    return (await response?.json?.()) ?? {};
+  } catch {
+    return {};
+  }
+}
+
+function topicNames(slugs: string[]): string {
+  return slugs.map((slug) => CATEGORIES.find((c) => c.slug === slug)?.name ?? slug).join(" or ");
+}
+
 export function useGenerateDigest() {
   const [isGenerating, setIsGenerating] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<{ tone: LumiTone; message: string } | null>(null);
 
   const generate = useCallback(
     async (topics: string[], opts: GenerateOptions = {}): Promise<GenerateResult> => {
@@ -39,7 +60,17 @@ export function useGenerateDigest() {
     setError(null);
     Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium);
 
-    const topicsToGenerate = topics.slice(0, 5); // cap — edge fn has per-day idempotency
+    const covered = await refreshNews(topics);
+    if (!covered.length) {
+      setError({
+        tone: "info",
+        message: `Lumi doesn't have a news source for ${topicNames(topics)} yet.`,
+      });
+      setIsGenerating(false);
+      return { succeeded: 0, failed: 0, noContent: topics.length };
+    }
+
+    const topicsToGenerate = covered.slice(0, opts.isFirstDigest ? 1 : MAX_TOPICS);
     const digestType = opts.digestType ?? "daily";
 
     const results = await Promise.allSettled(
@@ -64,11 +95,15 @@ export function useGenerateDigest() {
     let succeeded = 0;
     let failed = 0;
     let noContent = 0;
+    const made: string[] = [];
+    let creditsLimit: number | undefined;
 
     for (let i = 0; i < results.length; i++) {
       const r = results[i];
       if (r.status !== "fulfilled" || r.value.error) {
         failed++;
+        const reason = r.status === "fulfilled" ? await readFailure(r.value.error) : {};
+        if (reason.type === "credits_exhausted") creditsLimit = reason.creditsLimit ?? 0;
         continue;
       }
 
@@ -82,6 +117,7 @@ export function useGenerateDigest() {
       }
 
       succeeded++;
+      made.push(topicsToGenerate[i]);
       if (opts.isFirstDigest) continue;
 
       // Fire-and-forget: notify all users subscribed to this category.
@@ -99,12 +135,7 @@ export function useGenerateDigest() {
         );
     }
 
-    // Refresh feed content
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["stories"] }),
-      queryClient.invalidateQueries({ queryKey: ["digests"] }),
-      queryClient.invalidateQueries({ queryKey: ["stories_global_important"] }),
-    ]);
+    await refreshFeed();
 
     // Refresh notification badge — the in-app notification will arrive via
     // Realtime, but invalidating here catches any timing edge cases.
@@ -112,17 +143,32 @@ export function useGenerateDigest() {
     queryClient.invalidateQueries({ queryKey: [NOTIFICATIONS_QUERY_KEY] });
 
     // No new digest is normal the first time: today's may already exist.
-    if (succeeded === 0 && !(opts.isFirstDigest && failed === 0)) {
+    if (creditsLimit !== undefined) {
+      setError({
+        tone: "warning",
+        message: `You've used all ${creditsLimit || "your"} AI credits for this month. You'll get more on the 1st.`,
+      });
+    } else if (succeeded === 0 && !(opts.isFirstDigest && failed === 0)) {
       setError(
         noContent > 0
-          ? "No new content to digest yet — try again after the next source refresh."
-          : "Digest generation failed — please try again.",
+          ? { tone: "info", message: "There's nothing new to report yet. Try again a little later." }
+          : { tone: "danger", message: "Couldn't make your digest. Please try again." },
       );
     }
 
     setIsGenerating(false);
 
     if (succeeded > 0) {
+      const missing = topics.filter((slug) => !made.includes(slug)).slice(0, MAX_TOPICS);
+      showAlert(
+        "success",
+        opts.isFirstDigest
+          ? "Here's your first digest"
+          : opts.style === "bites"
+            ? "Your new Bites are here"
+            : "Your new digest is here",
+        missing.length && !opts.isFirstDigest ? `Nothing new on ${topicNames(missing)} this time.` : undefined,
+      );
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     }
 

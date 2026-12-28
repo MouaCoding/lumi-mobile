@@ -2,7 +2,8 @@ import { View, Text, Pressable } from "react-native";
 import { showAlert } from "@/lib/dialog";
 import * as WebBrowser from "expo-web-browser";
 import * as Haptics from "expo-haptics";
-import { Lightbulb, ExternalLink } from "lucide-react-native";
+import { ArrowSquareOut, Cookie } from "@/components/icons";
+import { LumiAnimation } from "@/components/LumiAnimation";
 import { useThemeColors } from "@/hooks/useThemeColors";
 
 interface MorselFooterProps {
@@ -25,17 +26,18 @@ export function MorselFooter({ funFact, sourceUrl }: MorselFooterProps) {
       Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
       await WebBrowser.openBrowserAsync(sourceUrl);
     } catch {
-      showAlert("Could not open link");
+      showAlert("danger", "Couldn't open that link", "Check your connection and try again.");
     }
   };
 
   return (
-    <View className="mx-5 mb-8 mt-1 bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4">
-      <View className="flex-row items-center gap-1.5 mb-1.5">
-        <Lightbulb size={13} color={iconAccent} />
-        <Text className="text-primary dark:text-teal-lighter text-[11px] font-semibold uppercase tracking-wider">
-          Today&apos;s morsel
-        </Text>
+    <View className="mx-5 mb-8 mt-1 bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4 flex-row items-center gap-2">
+      <View className="flex-1">
+        <View className="flex-row items-center gap-1.5 mb-1.5">
+          <Cookie size={14} weight="fill" color={iconAccent} />
+          <Text className="text-primary dark:text-teal-lighter text-[11px] font-semibold uppercase tracking-wider">
+            Today&apos;s morsel
+          </Text>
       </View>
       <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
         {funFact}
@@ -46,9 +48,11 @@ export function MorselFooter({ funFact, sourceUrl }: MorselFooterProps) {
           className="flex-row items-center gap-1 mt-2 self-start active:opacity-70"
         >
           <Text className="text-accent text-xs font-medium">Source</Text>
-          <ExternalLink size={12} color={iconAccent} />
+          <ArrowSquareOut size={13} weight="bold" color={iconAccent} />
         </Pressable>
       ) : null}
+      </View>
+      <LumiAnimation state="idea" size={88} />
     </View>
   );
 }

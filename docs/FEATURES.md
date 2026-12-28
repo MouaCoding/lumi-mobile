@@ -255,6 +255,11 @@ Topics, tone, and schedule are edited inline in the settings hub (`app/(tabs)/se
 
 Home tab (`app/(tabs)/index.tsx`): time-of-day greeting, category filter pills, digest summary, featured story, story list with up to 6 main stories, emerging signals, cross-topic insights, actionable takeaways.
 
+### F021a — Lumi's Bite
+**Priority:** Should Have | **Status:** Implemented | **Complexity:** Low
+
+Lumi flies in at the top of the feed with one story: the best-ranked unread story from a topic the user follows (F022), introduced in their chosen tone. One a day; opening or closing it hides it until tomorrow or until a newer digest brings a new story. It isn't repeated in the list below.
+
 ### F022 — Story Ranking Algorithm
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** High
 
@@ -278,7 +283,7 @@ Horizontal scrollable `CategoryPill` chips to filter feed by topic.
 ### F026 — Pull-to-Refresh
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** Low
 
-`RefreshControl` on feed triggers React Query refetch.
+`RefreshControl` on the feed has the backend fetch new articles, then reloads stories and digests.
 
 ### F027 — Story Deduplication
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Medium
@@ -316,10 +321,10 @@ Feed is currently limited to 20 stories (`limit(20)` hardcoded). As content grow
 
 Full story detail: title, category, read time, confidence badge, summary, why-it-matters, summary blocks, citations.
 
-### F031 — Emoji Reactions
+### F031 — Reactions
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Low
 
-Four reaction types (🔥💡😮🕰️). Persisted to `reactions` table via `useAddReaction`.
+Four reactions (Hot, Insightful, Surprising, Old news), each with its own Lumi animation. Persisted to `reactions` table via `useAddReaction`.
 
 ### F032 — Bookmark Toggle
 **Priority:** Must Have | **Status:** Implemented | **Complexity:** Low
@@ -403,7 +408,7 @@ Red error banner shown on stream failure. Retrying shows new response.
 ### F042 — Digest Archive
 **Priority:** Should Have | **Status:** Implemented | **Complexity:** Medium
 
-`app/(tabs)/archive.tsx` lists daily + weekly digests sorted by date. `DigestRow` shows category emoji, type badge, date, title, summary.
+`app/(tabs)/archive.tsx` lists daily + weekly digests sorted by date. `DigestRow` shows category icon, type badge, date, title, summary.
 
 ### F043 — Archive Pagination
 **Priority:** Could Have | **Status:** NOT IMPLEMENTED | **Complexity:** Low

@@ -1,9 +1,9 @@
 import { View, Text, Pressable } from "react-native";
 import * as Haptics from "expo-haptics";
-import { Check } from "lucide-react-native";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { TONES } from "@/constants/tones";
-import { COLORS } from "@/constants/theme";
 import { Paywall } from "@/components/ui/Paywall";
+import { SelectionMark } from "@/components/ui/SelectionMark";
 import { useState } from "react";
 
 interface ToneCardProps {
@@ -46,7 +46,7 @@ export function ToneCard({ selected, onChange, isPremium = false }: ToneCardProp
             >
               <View className="flex-row items-center justify-between mb-1">
                 <View className="flex-row items-center gap-2">
-                  <Text className="text-xl">{tone.emoji}</Text>
+                  <TwoToneIcon icon={tone.icon} size={24} />
                   <Text
                     className={`font-semibold text-base ${
                       active ? "text-primary dark:text-teal-lighter" : "text-foreground dark:text-dark-foreground"
@@ -64,9 +64,7 @@ export function ToneCard({ selected, onChange, isPremium = false }: ToneCardProp
                     </View>
                   )}
                   {active && (
-                    <View className="w-5 h-5 rounded-full bg-primary items-center justify-center">
-                      <Check size={10} color={COLORS.primaryForeground} />
-                    </View>
+                    <SelectionMark active />
                   )}
                 </View>
               </View>

@@ -38,6 +38,7 @@ export const COLORS = {
   warning: "#d97706",
   warningForeground: "#faf7f5",
   destructive: "#ef4444",       // hsl(0 84% 60%) — match web red-500
+  destructiveDark: "#c62828",    // behind text: 5:1 with the foreground
   destructiveForeground: "#faf7f5",
 
   // Domain

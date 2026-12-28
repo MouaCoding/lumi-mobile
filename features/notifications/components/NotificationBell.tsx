@@ -1,6 +1,7 @@
 import { Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import { Bell } from "lucide-react-native";
+import { Bell } from "@/components/icons";
+import { Pop } from "@/components/Motion";
 import { NotificationBadge } from "./NotificationBadge";
 import { useNotificationStore } from "../stores/notificationStore";
 import { useThemeColors } from "@/hooks/useThemeColors";
@@ -26,7 +27,9 @@ export function NotificationBell({ size = 24 }: NotificationBellProps) {
       }
       accessibilityRole="button"
     >
-      <Bell size={size} color={iconPrimary} />
+      <Pop when={unreadCount > 0}>
+        <Bell size={size} weight={unreadCount > 0 ? "fill" : "regular"} color={iconPrimary} />
+      </Pop>
       <NotificationBadge count={unreadCount} />
     </Pressable>
   );

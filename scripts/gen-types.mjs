@@ -36,15 +36,16 @@ function run(args) {
   // shell — it throws "spawnSync npx ENOENT" and the catch below misreports it
   // as an auth failure. shell:true resolves the .cmd shim on win32; POSIX is
   // unaffected. Args are static + a project id from env, so no injection risk.
-  return execFileSync("npx", ["supabase", "gen", "types", "typescript", ...args], {
+  return execFileSync("npx", ["supabase", "gen", "types", ...args], {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "inherit"],
     shell: process.platform === "win32",
   });
 }
 
-const args = ["--schema", "public"];
-if (projectId) args.unshift("--project-id", projectId);
+// Without --remote the CLI (3.x) reads a local database. On its own, --remote is
+// the project this repo is linked to.
+const args = ["--schema", "public", projectId ? `--remote=${projectId}` : "--remote"];
 
 let generated;
 try {

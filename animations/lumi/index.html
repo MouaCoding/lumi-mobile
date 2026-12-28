@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Lumi animations</title>
+    <meta name="viewport" content="width=960, height=480" />
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.15.0/dist/gsap.min.js"></script>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 960px; height: 480px; overflow: hidden; }
+      #root { position: relative; width: 960px; height: 480px; }
+      .scene { position: absolute; inset: 0; }
+      /* Each scene is drawn on black and on white; build.py gets the transparency from the pair. */
+      .pane { position: absolute; top: 0; width: 480px; height: 480px; overflow: hidden; }
+      .on-black { left: 0; background: #000; }
+      .on-white { left: 480px; background: #fff; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="lumi" data-start="0" data-duration="39" data-width="960" data-height="480" data-fps="20">
+      <div id="calm" class="clip scene" data-start="0" data-duration="3" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="hello" class="clip scene" data-start="3" data-duration="3.2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="happy" class="clip scene" data-start="6.2" data-duration="2.4" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="success" class="clip scene" data-start="8.6" data-duration="2.4" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="info" class="clip scene" data-start="11" data-duration="3" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="warning" class="clip scene" data-start="14" data-duration="3" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="danger" class="clip scene" data-start="17" data-duration="3.6" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="loading" class="clip scene" data-start="20.6" data-duration="1.6" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="bite" class="clip scene" data-start="22.2" data-duration="3.2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="sleepy" class="clip scene" data-start="25.4" data-duration="4.2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="reading" class="clip scene" data-start="29.6" data-duration="2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="shy" class="clip scene" data-start="31.6" data-duration="1.6" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="love" class="clip scene" data-start="33.2" data-duration="2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="wow" class="clip scene" data-start="35.2" data-duration="1.6" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="idea" class="clip scene" data-start="36.8" data-duration="2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+      <div id="portrait" class="clip scene" data-start="38.8" data-duration="0.2" data-track-index="0"><div class="pane on-black"></div><div class="pane on-white"></div></div>
+    </div>
+    <script src="assets/rig.js"></script>
+    <script src="assets/scenes.js"></script>
+  </body>
+</html>

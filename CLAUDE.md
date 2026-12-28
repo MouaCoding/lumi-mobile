@@ -3,7 +3,7 @@
 Expo / React Native client for Lumi, an AI-powered personalized news digest. Shares the Supabase backend, RLS policies, and edge functions with the web app at `../`. **File index in @docs/SITEMAP.md — consult first to locate a route/component/hook before grepping.** Architecture detail in @docs/architecture.md. Feature inventory in @docs/FEATURES.md. Active RFCs in @docs/RFCs/.
 
 ## Stack
-- **App:** Expo SDK 58 · React Native 0.88 · React 19.3 · expo-router 58 (file-based routes in `app/`) · needs Node 22.13+
+- **App:** Expo SDK 59 · React Native 0.89 · React 19.3 · expo-router 59 (file-based routes in `app/`) · needs Node 22.13+
 - **Styling:** NativeWind 4 (Tailwind for RN) · tokens in `tailwind.config.js` · cream/teal/copper palette
 - **State:** Zustand (global, `lib/store.ts`) · TanStack Query 5 (server) · Supabase Auth (session in `expo-secure-store`)
 - **Auth/DB:** `@supabase/supabase-js` via custom `SecureStoreAdapter` in `lib/supabase.ts` (chunks values >1900 bytes — Android SecureStore caps at ~2KB)
@@ -30,7 +30,7 @@ Single-file test: `npx jest path/to/file.test.ts`.
 - Components PascalCase, hooks `useFoo`, modules camelCase. Files colocate with their feature folder under `features/<name>/`.
 - Tailwind utility classes via NativeWind. Press feedback uses `Pressable` + `active:opacity-*` — never `TouchableOpacity`.
 - Haptics on user-initiated mutations: `Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light)`.
-- Never hardcode hex colors in components — use Tailwind tokens from `tailwind.config.js` (or `constants/theme.ts`'s `COLORS` for non-className props like icon `color`). The Google Sign-In button in `app/(auth)/welcome.tsx` is a documented exception — those are Google's fixed brand colors, not app tokens.
+- Never hardcode hex colors in components — use Tailwind tokens from `tailwind.config.js` (or `constants/theme.ts`'s `COLORS` for non-className props like icon `color`). The Google Sign-In button in `app/(auth)/welcome.tsx` and its logo in `components/GoogleLogo.tsx` are a documented exception — those are Google's fixed brand colors, not app tokens.
 
 ## Architecture rules
 - **Auth gate** (`app/_layout.tsx`): `<AuthGate>` watches `useSegments()` and redirects on every segment change. Adding a new top-level route group requires updating its segment checks.

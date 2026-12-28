@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
-import { ScrollView, View, Text, Pressable, RefreshControl, ActivityIndicator } from "react-native";
-import { Sparkles, FileText } from "lucide-react-native";
+import { ScrollView, View, Text, RefreshControl } from "react-native";
+import { Appear, Unfold } from "@/components/Motion";
+import { GenerateButton } from "@/features/digest/components/GenerateButton";
 import { useDigestStories } from "@/features/digest/hooks/useDigestStories";
-import { useThemeColors } from "@/hooks/useThemeColors";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 import { COLORS } from "@/constants/theme";
 import { DigestHook } from "./DigestHook";
 import { BiteCard, type BiteStory } from "./BiteCard";
@@ -11,7 +12,7 @@ import { QuickBites } from "./QuickBites";
 import { MorselFooter } from "./MorselFooter";
 
 interface BitesDigestProps {
-  digestId?: string;
+  digestIds: string[];
   hookText: string | null | undefined;
   funFact: string | null | undefined;
   funFactSourceUrl?: string | null;
@@ -19,6 +20,11 @@ interface BitesDigestProps {
   greetingText: string;
   subtitle: string;
   toggle: ReactNode;
+  /** The story Lumi brings, and its id so it isn't listed twice. */
+  bite: ReactNode;
+  biteId?: string;
+  /** What came of the last digest request, if it needs saying. */
+  message: ReactNode;
   onGenerate: () => void;
   isGenerating: boolean;
   onRefresh: () => void;
@@ -31,10 +37,10 @@ const LEAD_COUNT = 3;
 /**
  * Compact "Bites" daily digest view (RFC-013): hook → lead BiteCards →
  * "Also worth a bite" quick-hits → "Today's morsel" fun fact. Reads the full
- * story rows for the current digest so it has why_it_matters / the gist.
+ * story rows for the latest digests so it has why_it_matters / the gist.
  */
 export function BitesDigest({
-  digestId,
+  digestIds,
   hookText,
   funFact,
   funFactSourceUrl,
@@ -42,17 +48,20 @@ export function BitesDigest({
   greetingText,
   subtitle,
   toggle,
+  bite,
+  biteId,
+  message,
   onGenerate,
   isGenerating,
   onRefresh,
   refreshing,
 }: BitesDigestProps) {
-  const { iconPrimary } = useThemeColors();
-  const { data: stories, isLoading } = useDigestStories(digestId);
+  const { data: stories, isLoading } = useDigestStories(digestIds);
 
   const all = (stories ?? []) as BiteStory[];
-  const lead = all.slice(0, LEAD_COUNT);
-  const quick = all.slice(LEAD_COUNT);
+  const listed = all.filter((s) => s.id !== biteId);
+  const lead = listed.slice(0, LEAD_COUNT);
+  const quick = listed.slice(LEAD_COUNT);
 
   return (
     <ScrollView
@@ -75,47 +84,51 @@ export function BitesDigest({
         </Text>
       </View>
 
+      <Unfold>{bite}</Unfold>
+
       {/* Style toggle */}
       <View className="px-5 pb-4">{toggle}</View>
 
       {/* Generate row */}
-      <View className="px-5 pb-4">
-        <Pressable
+      <Appear className="px-5 pb-4">
+        <GenerateButton
+          label="Generate today's Bites"
+          hint="Your topics in about 3 minutes"
+          busyLabel="Brewing your Bites…"
+          isGenerating={isGenerating}
           onPress={onGenerate}
-          disabled={isGenerating}
-          className="flex-row items-center justify-center gap-2 bg-card dark:bg-dark-card border border-border dark:border-dark-border rounded-2xl px-4 py-3 active:opacity-70 disabled:opacity-50"
-        >
-          {isGenerating ? (
-            <ActivityIndicator size="small" color={COLORS.primary} />
-          ) : (
-            <Sparkles size={15} color={iconPrimary} />
-          )}
-          <Text className="text-foreground dark:text-dark-foreground font-semibold text-sm">
-            {isGenerating ? "Brewing your Bites…" : "Generate today's Bites"}
-          </Text>
-        </Pressable>
-      </View>
+        />
+        <Unfold>{message && <Appear className="mt-3">{message}</Appear>}</Unfold>
+      </Appear>
 
-      <DigestHook hookText={hookText} />
+      <Unfold>
+        {hookText && (
+          <Appear index={1}>
+            <DigestHook hookText={hookText} />
+          </Appear>
+        )}
+      </Unfold>
 
       {isLoading ? (
-        <View className="py-10 items-center">
-          <ActivityIndicator color={COLORS.primary} />
-        </View>
-      ) : lead.length > 0 ? (
+        <PageLoadingSpinner size={96} />
+      ) : all.length > 0 ? (
         <>
-          {lead.map((story) => (
-            <BiteCard key={story.id} story={story} />
+          {lead.map((story, i) => (
+            <Appear key={story.id} index={i + 1}>
+              <BiteCard story={story} />
+            </Appear>
           ))}
-          <QuickBites items={quick} />
+          <Appear index={lead.length + 1}>
+            <QuickBites items={quick} />
+          </Appear>
           <MorselFooter funFact={funFact} sourceUrl={funFactSourceUrl} />
         </>
       ) : (
         <View className="px-5">
           <EmptyState
-            icon={FileText}
+            lumi={isGenerating ? "reading" : "sleepy"}
             title="No Bites yet"
-            subtitle="Tap “Generate today's Bites” to brew a quick, ~3-minute digest from your topics."
+            subtitle="Generate today's Bites for a 3-minute digest of your topics."
           />
         </View>
       )}

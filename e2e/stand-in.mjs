@@ -64,16 +64,29 @@ for (const topic of ["ai", "technology", "finance", "startups", "politics", "spo
   for (let i = 1; i <= 3; i++) addStory(topic, `${topic} headline ${i}`, i * 3);
 }
 
-function createUser({ email, password, name, onboarded = false }) {
+// Like the live backend: no source covers finance or business, and nothing has
+// fetched the others for months. generate-digest only reads the last day's news.
+for (const [topic, count] of Object.entries({ ai: 2, technology: 3, startups: 1, politics: 1, sports: 1, gaming: 1, science: 1 })) {
+  for (let i = 1; i <= count; i++) {
+    db.sources.push({ id: randomUUID(), name: `${topic} source ${i}`, category_slug: topic, status: "active", last_fetched_at: hoursAgo(24 * 140) });
+  }
+}
+
+function createUser({ email, password, name, onboarded = false, preferences = {} }) {
   const user = {
     id: randomUUID(), aud: "authenticated", role: "authenticated", email, password,
     user_metadata: name ? { full_name: name } : {}, app_metadata: { provider: "email" },
     created_at: new Date().toISOString(),
   };
   users.push(user);
-  // The real database creates both rows with the account, in-app delivery only.
+  // The real database creates these rows with the account, in-app delivery only.
   db.profiles.push({ id: user.id, display_name: name ?? "", onboarding_completed: onboarded, onboarding_step: onboarded ? 3 : 0 });
-  db.user_preferences.push({ id: randomUUID(), user_id: user.id, ...DEFAULTS.user_preferences, selected_topics: onboarded ? ["ai"] : [] });
+  db.user_preferences.push({ id: randomUUID(), user_id: user.id, ...DEFAULTS.user_preferences, selected_topics: onboarded ? ["ai"] : [], ...preferences });
+  db.notification_preferences.push({
+    user_id: user.id, push_enabled: true, email_enabled: true, in_app_enabled: true,
+    breaking_news_enabled: false, digest_reminders_enabled: true, marketing_enabled: false,
+    quiet_hours_start: null, quiet_hours_end: null, timezone: "UTC", weekend_mute: false,
+  });
   return user;
 }
 
@@ -235,17 +248,31 @@ async function chat(res, body) {
 async function edgeFunction(name, body, user) {
   if (!user) throw new HttpError(401, "Not signed in");
   if (name === "check-subscription") return { tier: "free" };
+  if (name === "ingest") {
+    const source = db.sources.find((s) => s.id === body.source_id);
+    if (!source) throw new HttpError(404, "Source not found");
+    await wait(200);
+    source.last_fetched_at = new Date().toISOString();
+    return { items_fetched: 10, items_new: 10, items_duplicate: 0 };
+  }
   if (name === "generate-digest") {
-    await wait(2500);
     const topic = body.category_slug;
-    const story = addStory(topic, `Fresh ${topic} story`, 0, { _for: user.id });
-    const digest = {
-      id: randomUUID(), digest_date: today(), digest_type: body.digest_type, category_slug: topic,
-      title: `Your ${topic} digest`, top_summary: `Your first ${topic} briefing is ready.`,
-      published_at: new Date().toISOString(), _for: user.id,
-    };
-    db.digests.push(digest);
-    db.digest_stories.push({ id: randomUUID(), digest_id: digest.id, story_id: story.id, display_order: 1 });
+    const hasNews = db.sources.some((s) => s.category_slug === topic && s.last_fetched_at > hoursAgo(24));
+    if (!hasNews) return { message: "No content to generate from" };
+    await wait(2500);
+    // One digest per topic and day: making it again updates the same row and
+    // adds the new stories next to the old ones.
+    const key = { digest_date: today(), digest_type: body.digest_type, category_slug: topic, _for: user.id };
+    let digest = db.digests.find((d) => Object.entries(key).every(([k, v]) => d[k] === v));
+    if (!digest) db.digests.push((digest = { id: randomUUID(), created_at: new Date().toISOString(), ...key }));
+    const run = db.digest_stories.filter((r) => r.digest_id === digest.id).length + 1;
+    const nth = run === 1 ? "" : ` ${run}`;
+    const story = addStory(topic, `Fresh ${topic} story${nth}`, 0, { _for: user.id });
+    Object.assign(digest, {
+      title: `Your ${topic} digest`, top_summary: `Your ${topic} briefing${nth} is ready.`,
+      published_at: new Date().toISOString(),
+    });
+    db.digest_stories.push({ id: randomUUID(), digest_id: digest.id, story_id: story.id, display_order: 0 });
     return { digest_id: digest.id, stories_count: 1 };
   }
   return {};

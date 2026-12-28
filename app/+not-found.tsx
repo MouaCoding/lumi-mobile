@@ -1,7 +1,6 @@
 import { Link, Stack } from "expo-router";
 import { View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Map } from "lucide-react-native";
 import { EmptyState } from "@/components/ui/EmptyState";
 
 export default function NotFoundScreen() {
@@ -12,10 +11,10 @@ export default function NotFoundScreen() {
         <View className="flex-1 items-center justify-center">
           <Link href="/(tabs)" asChild>
             <EmptyState
-              icon={Map}
+              lumi="warning"
               title="Page not found"
-              subtitle="This page doesn't exist. Tap here to go back to your digest."
-              actionLabel="Go to Digest"
+              subtitle="This page doesn't exist."
+              actionLabel="Go to my digest"
               onAction={() => {}}
             />
           </Link>

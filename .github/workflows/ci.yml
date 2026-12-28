@@ -44,7 +44,7 @@ jobs:
       - run: npm audit --audit-level=high
       # Cross-ecosystem CVE scan against the committed lockfile.
       - name: OSV scanner
-        uses: google/osv-scanner-action@v1
+        uses: google/osv-scanner-action/osv-scanner-action@v2.8.1
         with:
           scan-args: |-
             --lockfile=package-lock.json
@@ -86,21 +86,27 @@ jobs:
   # stayed green — the hand-written types asserted a schema that did not exist,
   # and digest generation was completely broken the whole time.
   #
-  # NOTE: the `if:` below means this job SILENTLY SKIPS until SUPABASE_ACCESS_TOKEN
-  # + SUPABASE_PROJECT_ID exist as repo secrets. Until they are added, the guard is
-  # inert and the drift it protects against can land unnoticed.
+  # NOTE: this job checks nothing until SUPABASE_ACCESS_TOKEN + SUPABASE_PROJECT_ID
+  # exist as repo secrets. Until then it passes with a warning, and the drift it
+  # protects against can land unnoticed. The condition is on the steps because
+  # GitHub rejects the whole file when a job's own `if:` reads `secrets`.
   types-drift:
     name: Supabase Types Drift Check
     runs-on: ubuntu-latest
-    if: ${{ github.event.repository != null && secrets.SUPABASE_ACCESS_TOKEN != '' }}
     env:
       SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
       SUPABASE_PROJECT_ID: ${{ secrets.SUPABASE_PROJECT_ID }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - if: env.SUPABASE_ACCESS_TOKEN == ''
+        run: echo "::warning::Types weren't checked because the SUPABASE_ACCESS_TOKEN secret isn't set."
+      - if: env.SUPABASE_ACCESS_TOKEN != ''
+        uses: actions/checkout@v4
+      - if: env.SUPABASE_ACCESS_TOKEN != ''
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - run: npm ci
-      - run: npm run gen:types:check
+      - if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: npm ci
+      - if: env.SUPABASE_ACCESS_TOKEN != ''
+        run: npm run gen:types:check

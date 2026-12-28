@@ -1,7 +1,10 @@
 import { View, Text, ScrollView, Pressable } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ArrowLeft, Sparkles, TrendingUp, Link2, Zap, FileText } from "lucide-react-native";
+import { ArrowLeft, Binoculars, Eye, Graph, Star } from "@/components/icons";
+import { Appear } from "@/components/Motion";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
+import { EndNote } from "@/components/ui/EndNote";
 import { useDigest } from "@/features/digest/hooks/useDigests";
 import { useDigestStories } from "@/features/digest/hooks/useDigestStories";
 import { CATEGORIES } from "@/constants/categories";
@@ -12,7 +15,7 @@ import { EmergingSignalCard } from "@/features/digest/components/EmergingSignalC
 import { CrossTopicInsight } from "@/features/digest/components/CrossTopicInsight";
 import { ActionableTakeaway } from "@/features/digest/components/ActionableTakeaway";
 import { parseEmergingSignals, parseTakeaways } from "@/features/digest/types/digestJson";
-import { LumiAnimation } from "@/components/LumiAnimation";
+import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 import { ErrorState } from "@/components/ui/ErrorState";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -29,7 +32,7 @@ export default function DigestDetailScreen() {
   const { iconAccent } = useThemeColors();
 
   const { data: digest, isLoading } = useDigest(id);
-  const { data: stories, isLoading: storiesLoading } = useDigestStories(id);
+  const { data: stories, isLoading: storiesLoading } = useDigestStories(id ? [id] : []);
 
   const cat = CATEGORIES.find((c) => c.slug === digest?.category_slug);
   const isWeekly = digest?.digest_type === "weekly";
@@ -47,7 +50,7 @@ export default function DigestDetailScreen() {
   if (isLoading) {
     return (
       <SafeAreaView className="flex-1 bg-background dark:bg-dark-background items-center justify-center">
-        <LumiAnimation state="orb-loading" size={64} />
+        <PageLoadingSpinner size={120} />
       </SafeAreaView>
     );
   }
@@ -57,7 +60,8 @@ export default function DigestDetailScreen() {
       <SafeAreaView className="flex-1 bg-background dark:bg-dark-background items-center justify-center">
         <ErrorState
           title="Digest not found"
-          message="This digest may have been removed."
+          message="It may have been removed."
+          actionLabel="Go back"
           onRetry={() => router.back()}
         />
       </SafeAreaView>
@@ -69,8 +73,14 @@ export default function DigestDetailScreen() {
       <SafeAreaView className="flex-1 bg-background dark:bg-dark-background" edges={["top", "bottom"]}>
         {/* Top bar */}
         <View className="flex-row items-center px-5 py-3 border-b border-border dark:border-dark-border">
-          <Pressable onPress={() => router.back()} className="p-1 flex-row items-center gap-1">
-            <ArrowLeft size={16} color={iconAccent} />
+          <Pressable
+            // A digest opened from a link or after a reload has nothing to go back to.
+            onPress={() => (router.canGoBack() ? router.back() : router.replace("/(tabs)"))}
+            accessibilityRole="button"
+            hitSlop={8}
+            className="p-1 flex-row items-center gap-1 active:opacity-70"
+          >
+            <ArrowLeft size={18} color={iconAccent} />
             <Text className="text-accent text-base">Back</Text>
           </Pressable>
         </View>
@@ -81,7 +91,7 @@ export default function DigestDetailScreen() {
           showsVerticalScrollIndicator={false}
         >
           {/* Header */}
-          <View className="px-5 pt-6 pb-3">
+          <Appear className="px-5 pt-6 pb-3">
             <View className="flex-row items-center gap-1.5 mb-1.5 flex-wrap">
               <View className={`px-2 py-0.5 rounded-full ${isWeekly ? "bg-companion/10" : "bg-accent/10"}`}>
                 <Text className={`text-xs font-semibold uppercase tracking-wider ${isWeekly ? "text-companion" : "text-accent"}`}>
@@ -89,9 +99,12 @@ export default function DigestDetailScreen() {
                 </Text>
               </View>
               {cat && (
-                <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">
-                  {cat.emoji} {cat.name}
-                </Text>
+                <View className="flex-row items-center gap-1">
+                  <TwoToneIcon icon={cat.icon} size={14} />
+                  <Text className="text-muted-foreground dark:text-dark-muted-foreground text-xs">
+                    {cat.name}
+                  </Text>
+                </View>
               )}
             </View>
             {dateLabel && (
@@ -102,36 +115,40 @@ export default function DigestDetailScreen() {
                 {digest.title}
               </Text>
             )}
-          </View>
+          </Appear>
 
           {/* Today's Signal (top summary) */}
           {digest.top_summary && (
-            <View className="mx-5 mb-4 bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4">
+            <Appear
+              index={1}
+              className="mx-5 mb-4 bg-primary/5 dark:bg-primary/15 border border-primary/20 dark:border-primary/30 rounded-2xl p-4"
+            >
               <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
                 {digest.top_summary}
               </Text>
-            </View>
+            </Appear>
           )}
 
           {/* Stories */}
           {storiesLoading ? (
-            <View className="py-8 items-center">
-              <LumiAnimation state="orb-loading" size={40} />
-            </View>
+            <PageLoadingSpinner size={96} />
           ) : storyList.length > 0 ? (
             <>
-              <DigestSection label="Most Relevant" icon={Sparkles} />
+              <DigestSection label="Most Relevant" icon={Star} />
               {storyList[0] && (
-                <StoryCard story={storyList[0]} variant="featured" />
+                <Appear index={2}>
+                  <StoryCard story={storyList[0]} variant="featured" />
+                </Appear>
               )}
-              {storyList.slice(1).map((s) => (
-                <StoryCard key={s.id} story={s} />
+              {storyList.slice(1).map((s, i) => (
+                <Appear key={s.id} index={i + 3}>
+                  <StoryCard story={s} />
+                </Appear>
               ))}
             </>
           ) : (
             <View className="px-5">
               <EmptyState
-                icon={FileText}
                 title="No stories in this digest"
                 subtitle="This digest didn't include any published stories."
               />
@@ -143,8 +160,8 @@ export default function DigestDetailScreen() {
             <>
               <DigestSection
                 label="Emerging Signals"
-                icon={TrendingUp}
-                description="Early-stage developments worth watching before they go mainstream."
+                icon={Binoculars}
+                description="Stories that are only starting to get attention."
               />
               {emergingSignals.map((signal, i) => (
                 <EmergingSignalCard key={`signal-${i}`} signal={signal} isStory={false} />
@@ -155,7 +172,7 @@ export default function DigestDetailScreen() {
           {/* Connecting the Dots */}
           {crossTopic && (
             <>
-              <DigestSection label="Connecting the Dots" icon={Link2} description="How these stories relate across topics." />
+              <DigestSection label="Connecting the Dots" icon={Graph} description="How these stories relate across topics." />
               <CrossTopicInsight insight={crossTopic} />
             </>
           )}
@@ -163,12 +180,12 @@ export default function DigestDetailScreen() {
           {/* What to Watch */}
           {takeaways.length > 0 && (
             <>
-              <DigestSection label="What to Watch" icon={Zap} description="Risks, opportunities, and developments to track." />
+              <DigestSection label="What to Watch" icon={Eye} description="Risks, opportunities, and developments to track." />
               <ActionableTakeaway takeaways={takeaways} />
             </>
           )}
 
-          <View className="h-8" />
+          <EndNote message="That's the whole digest." />
         </ScrollView>
       </SafeAreaView>
     </ErrorBoundary>

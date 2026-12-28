@@ -18,6 +18,7 @@ import { RevenueCatProvider } from "@/features/billing/providers/RevenueCatProvi
 import { InAppNotificationBanner } from "@/features/notifications/components/InAppNotificationBanner";
 import { AppSplashScreen } from "@/components/AppSplashScreen";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { LumiDialogHost } from "@/components/LumiDialogHost";
 import * as Sentry from "@sentry/react-native";
 
 // Crash/error reporting. Initialized as early as possible (module load). It is a
@@ -114,9 +115,10 @@ function RootLayoutInner() {
       <ColorSchemeSync />
       <AuthGate />
       <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(auth)" />
-        <Stack.Screen name="(onboarding)" />
-        <Stack.Screen name="(tabs)" />
+        {/* These replace each other, so they fade; everything else slides in on top. */}
+        <Stack.Screen name="(auth)" options={{ animation: "fade" }} />
+        <Stack.Screen name="(onboarding)" options={{ animation: "fade" }} />
+        <Stack.Screen name="(tabs)" options={{ animation: "fade" }} />
         <Stack.Screen
           name="story/[id]"
           options={{
@@ -145,6 +147,7 @@ function RootLayoutInner() {
         <Stack.Screen name="+not-found" />
       </Stack>
       <InAppNotificationBanner />
+      <LumiDialogHost />
       <StatusBar style={isDarkMode ? "light" : "dark"} />
       {!splashDone && (
         <AppSplashScreen

@@ -39,23 +39,30 @@ export function Input({
           error
             ? "border-destructive"
             : focused
-            ? "border-primary"
+            ? "border-primary dark:border-dark-foreground"
             : "border-border dark:border-dark-border"
         }`}
       >
         <TextInput
           ref={ref}
           accessibilityLabel={label}
-          className="flex-1 text-foreground dark:text-dark-foreground text-sm"
+          // The border around it shows the focus.
+          className="flex-1 text-foreground dark:text-dark-foreground text-sm web:outline-none"
           placeholderTextColor={placeholder}
-          onFocus={() => setFocused(true)}
-          onBlur={() => setFocused(false)}
           {...props}
+          onFocus={(event) => {
+            setFocused(true);
+            props.onFocus?.(event);
+          }}
+          onBlur={(event) => {
+            setFocused(false);
+            props.onBlur?.(event);
+          }}
         />
         {rightElement && <View className="ml-2">{rightElement}</View>}
       </View>
 
-      {error && (
+      {!!error && (
         <Text className="text-destructive text-xs">{error}</Text>
       )}
       {hint && !error && (

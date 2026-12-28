@@ -1,10 +1,14 @@
 import { View, Text, Pressable } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Sun, Moon, Sparkles, User } from "lucide-react-native";
+import Animated, { ZoomIn } from "react-native-reanimated";
+import { Moon, Sun, User } from "@/components/icons";
+import { LumiPortrait } from "@/components/LumiAnimation";
 import { NotificationBell } from "@/features/notifications/components/NotificationBell";
 import { useAppStore } from "@/lib/store";
-import { COLORS } from "@/constants/theme";
+import { COLORS, MOTION } from "@/constants/theme";
+
+const SWAP = ZoomIn.duration(MOTION.state);
 
 export function TopNavBar() {
   const insets = useSafeAreaInsets();
@@ -33,7 +37,7 @@ export function TopNavBar() {
     >
       {/* Logo */}
       <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-        <Sparkles size={20} color={COLORS.accent} strokeWidth={2.5} />
+        <LumiPortrait size={30} />
         <Text
           style={{
             fontSize: 22,
@@ -57,11 +61,13 @@ export function TopNavBar() {
           accessibilityLabel={isDarkMode ? "Switch to light mode" : "Switch to dark mode"}
           accessibilityRole="button"
         >
-          {isDarkMode ? (
-            <Sun size={22} color={iconColor} />
-          ) : (
-            <Moon size={22} color={iconColor} />
-          )}
+          <Animated.View key={isDarkMode ? "sun" : "moon"} entering={SWAP}>
+            {isDarkMode ? (
+              <Sun size={22} color={iconColor} />
+            ) : (
+              <Moon size={22} color={iconColor} />
+            )}
+          </Animated.View>
         </Pressable>
 
         <Pressable
@@ -90,7 +96,7 @@ export function TopNavBar() {
               {initial}
             </Text>
           ) : (
-            <User size={18} color={COLORS.primaryForeground} strokeWidth={2} />
+            <User size={18} color={COLORS.primaryForeground} />
           )}
         </Pressable>
       </View>

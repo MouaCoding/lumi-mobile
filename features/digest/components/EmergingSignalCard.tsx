@@ -1,8 +1,7 @@
 import { View, Text, Pressable } from "react-native";
 import { useRouter } from "expo-router";
-import { TrendingUp, Bookmark } from "lucide-react-native";
-import * as Haptics from "expo-haptics";
-import { useBookmarkToggle, useIsBookmarked } from "@/features/digest/hooks/useBookmarkToggle";
+import { Binoculars } from "@/components/icons";
+import { BookmarkButton } from "@/features/digest/components/BookmarkButton";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { SHADOWS } from "@/constants/theme";
 
@@ -23,16 +22,7 @@ interface EmergingSignalCardProps {
 
 export function EmergingSignalCard({ signal, isStory }: EmergingSignalCardProps) {
   const router = useRouter();
-  const isBookmarked = useIsBookmarked(signal.id ?? "");
-  const { toggle } = useBookmarkToggle();
   const { iconPrimary } = useThemeColors();
-
-  const handleBookmark = (e: any) => {
-    e.stopPropagation?.();
-    if (!signal.id) return;
-    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    toggle(signal.id);
-  };
 
   const handlePress = () => {
     if (isStory && signal.id) router.push(`/story/${signal.id}`);
@@ -51,17 +41,13 @@ export function EmergingSignalCard({ signal, isStory }: EmergingSignalCardProps)
         {/* Discovery pill + bookmark */}
         <View className="flex-row items-center justify-between mb-2">
           <View className="flex-row items-center gap-1.5">
-            <TrendingUp size={12} color="#174145" />
+            <Binoculars size={14} weight="bold" color={iconPrimary} />
             <Text className="text-primary dark:text-teal-lighter text-[10px] font-semibold uppercase tracking-widest">
               {signal.category_hint ? signal.category_hint : "Emerging"}
             </Text>
           </View>
           {isStory && signal.id && (
-            <Pressable onPress={handleBookmark} className="p-1 -mr-1">
-              <View style={{ opacity: isBookmarked ? 1 : 0.4 }}>
-                <Bookmark size={16} color={iconPrimary} fill={isBookmarked ? iconPrimary : "none"} />
-              </View>
-            </Pressable>
+            <BookmarkButton storyId={signal.id} size={18} />
           )}
         </View>
 

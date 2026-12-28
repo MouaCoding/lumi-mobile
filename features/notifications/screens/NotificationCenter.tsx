@@ -5,11 +5,11 @@ import {
   SectionList,
   Pressable,
   RefreshControl,
-  ActivityIndicator,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
-import { Bell, ArrowLeft } from "lucide-react-native";
+import { ArrowLeft } from "@/components/icons";
+import { Appear } from "@/components/Motion";
 import {
   useNotifications,
   useMarkRead,
@@ -24,6 +24,7 @@ import type { AppNotification } from "../types";
 import { COLORS } from "@/constants/theme";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { PageLoadingSpinner } from "@/components/PageLoadingSpinner";
 import { Skeleton } from "@/components/ui/Skeleton";
 
 export function NotificationCenter() {
@@ -81,9 +82,8 @@ export function NotificationCenter() {
           onClose={() => router.back()}
         />
         <EmptyState
-          icon={Bell}
           title="All caught up"
-          subtitle="You don't have any notifications yet. We'll let you know when your digest is ready."
+          subtitle="No notifications yet. Lumi will tell you when your digest is ready."
         />
       </View>
     );
@@ -108,12 +108,17 @@ export function NotificationCenter() {
             </Text>
           </View>
         )}
-        renderItem={({ item }) => {
+        renderItem={({ item, index }) => {
           const isDigest = item.type === "daily_digest_ready" || item.type === "weekly_digest_ready";
-          if (isDigest) {
-            return <DigestNotificationCard notification={item} onPress={handleNotificationPress} />;
-          }
-          return <NotificationCard notification={item} onPress={handleNotificationPress} onMarkRead={markRead} />;
+          return (
+            <Appear index={index} once={`notification-${item.id}`}>
+              {isDigest ? (
+                <DigestNotificationCard notification={item} onPress={handleNotificationPress} />
+              ) : (
+                <NotificationCard notification={item} onPress={handleNotificationPress} onMarkRead={markRead} />
+              )}
+            </Appear>
+          );
         }}
         refreshControl={
           <RefreshControl
@@ -126,9 +131,7 @@ export function NotificationCenter() {
         onEndReachedThreshold={0.3}
         ListFooterComponent={
           isFetchingNextPage ? (
-            <View className="py-4 items-center">
-              <ActivityIndicator color={COLORS.primary} size="small" />
-            </View>
+            <PageLoadingSpinner />
           ) : undefined
         }
         ItemSeparatorComponent={() => <View className="h-px bg-border dark:bg-dark-border mx-4" />}
@@ -150,7 +153,12 @@ function Header({ unreadCount, onMarkAll, isMarkingAll, onClose }: HeaderProps) 
   const { iconPrimary } = useThemeColors();
   return (
     <View className="flex-row items-center px-4 py-3 border-b border-border dark:border-dark-border">
-      <Pressable onPress={onClose} className="w-9 h-9 items-center justify-center active:opacity-70">
+      <Pressable
+        onPress={onClose}
+        accessibilityRole="button"
+        accessibilityLabel="Back"
+        className="w-11 h-11 items-center justify-center active:opacity-70"
+      >
         <ArrowLeft size={22} color={iconPrimary} />
       </Pressable>
 

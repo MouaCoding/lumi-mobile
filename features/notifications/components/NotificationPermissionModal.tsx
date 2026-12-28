@@ -1,10 +1,8 @@
-import { ComponentType } from "react";
 import { Modal, View, Text, Pressable } from "react-native";
-import { Bell, Sparkles, Zap, Flame } from "lucide-react-native";
+import { Broadcast, Fire, Newspaper, type AppIcon } from "@/components/icons";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
+import { LumiAnimation } from "@/components/LumiAnimation";
 import { usePushPermissions } from "../hooks/usePushPermissions";
-import { useThemeColors } from "@/hooks/useThemeColors";
-
-type IconComponent = ComponentType<{ size?: number; color?: string }>;
 
 interface NotificationPermissionModalProps {
   visible: boolean;
@@ -16,17 +14,16 @@ export function NotificationPermissionModal({
   onDismiss,
 }: NotificationPermissionModalProps) {
   const { requestPermission, isRequesting } = usePushPermissions();
-  const { iconPrimary } = useThemeColors();
 
   async function handleEnable() {
     await requestPermission();
     onDismiss();
   }
 
-  const FEATURES: { Icon: IconComponent; label: string }[] = [
-    { Icon: Sparkles, label: "Daily digest alerts" },
-    { Icon: Zap,      label: "Breaking news on your topics" },
-    { Icon: Flame,    label: "Reading streak reminders" },
+  const FEATURES: { icon: AppIcon; label: string }[] = [
+    { icon: Newspaper, label: "Daily digest alerts" },
+    { icon: Broadcast, label: "Breaking news on your topics" },
+    { icon: Fire, label: "Reading streak reminders" },
   ];
 
   return (
@@ -38,17 +35,16 @@ export function NotificationPermissionModal({
     >
       <View className="flex-1 bg-black/50 items-center justify-center px-6">
         <View className="bg-background dark:bg-dark-card rounded-3xl p-6 w-full max-w-sm">
-          {/* Icon */}
-          <View className="w-16 h-16 rounded-2xl bg-primary items-center justify-center self-center mb-4">
-            <Bell size={28} color="white" />
+          <View className="items-center">
+            <LumiAnimation state="info" size={120} />
           </View>
 
           <Text className="text-xl font-bold text-primary dark:text-dark-foreground text-center mb-2">
-            Stay in the loop
+            Want a heads-up?
           </Text>
           <Text className="text-sm text-muted-foreground dark:text-dark-muted-foreground text-center leading-relaxed mb-6">
-            Enable notifications to know when your daily digest is ready and catch
-            breaking stories on topics you care about.
+            Lumi can tell you when your digest is ready, and when there&apos;s big news on
+            your topics.
           </Text>
 
           {/* Features list */}
@@ -56,7 +52,7 @@ export function NotificationPermissionModal({
             {FEATURES.map((item) => (
               <View key={item.label} className="flex-row items-center gap-3">
                 <View className="w-8 h-8 rounded-full bg-primary/10 dark:bg-primary/20 items-center justify-center">
-                  <item.Icon size={16} color={iconPrimary} />
+                  <TwoToneIcon icon={item.icon} size={18} />
                 </View>
                 <Text className="text-sm text-primary dark:text-dark-foreground font-medium">{item.label}</Text>
               </View>
@@ -69,7 +65,7 @@ export function NotificationPermissionModal({
             className="bg-primary rounded-xl py-3.5 items-center mb-3 active:opacity-80"
           >
             <Text className="text-white font-semibold text-base">
-              {isRequesting ? "Requesting…" : "Enable Notifications"}
+              {isRequesting ? "Requesting…" : "Turn on notifications"}
             </Text>
           </Pressable>
 

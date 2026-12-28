@@ -1,5 +1,4 @@
-import type { ComponentType } from "react";
-import { Bell, Mail, Smartphone } from "lucide-react-native";
+import { Bell, DeviceMobile, EnvelopeSimple, type AppIcon } from "@/components/icons";
 import type { Database } from "@/types/supabase";
 
 /**
@@ -12,19 +11,17 @@ import type { Database } from "@/types/supabase";
 export type UIChannel = "push" | "email" | "app";
 export type DBChannel = Database["public"]["Enums"]["delivery_channel"];
 
-type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
-
 export interface ChannelMeta {
   id: UIChannel;
-  icon: IconComponent;
+  icon: AppIcon;
   label: string;
   description: string;
 }
 
 export const CHANNELS: ChannelMeta[] = [
   { id: "push", icon: Bell, label: "Push notifications", description: "Alerts on your device" },
-  { id: "email", icon: Mail, label: "Email digest", description: "Daily email summary" },
-  { id: "app", icon: Smartphone, label: "In-app", description: "Badge and notification inbox" },
+  { id: "email", icon: EnvelopeSimple, label: "Email digest", description: "Daily email summary" },
+  { id: "app", icon: DeviceMobile, label: "In-app", description: "Badge and notification inbox" },
 ];
 
 export const UI_TO_DB_CHANNEL: Record<UIChannel, DBChannel> = {

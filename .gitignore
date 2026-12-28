@@ -52,3 +52,6 @@ AuthKey_*.p8
 dist-e2e/
 test-results/
 playwright-report/
+
+# HyperFrames working files (animations/lumi)
+.hyperframes/

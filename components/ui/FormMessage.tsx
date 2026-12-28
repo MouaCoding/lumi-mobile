@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { Appear } from "@/components/Motion";
+import { LumiAlert } from "./LumiAlert";
 
 interface FormMessageProps {
   message: string | null;
@@ -8,24 +9,9 @@ interface FormMessageProps {
 /** Inline form feedback, announced by screen readers when it appears. */
 export function FormMessage({ message, tone = "error" }: FormMessageProps) {
   if (!message) return null;
-  const isError = tone === "error";
   return (
-    <View
-      accessibilityRole="alert"
-      accessibilityLiveRegion="polite"
-      className={`rounded-xl px-4 py-3 border ${
-        isError
-          ? "bg-destructive/10 border-destructive/30"
-          : "bg-primary/5 dark:bg-primary/15 border-primary/20"
-      }`}
-    >
-      <Text
-        className={`text-sm leading-relaxed ${
-          isError ? "text-destructive" : "text-foreground dark:text-dark-foreground"
-        }`}
-      >
-        {message}
-      </Text>
-    </View>
+    <Appear>
+      <LumiAlert tone={tone === "error" ? "danger" : "info"} message={message} />
+    </Appear>
   );
 }

@@ -35,7 +35,7 @@ export default function TopicsScreen() {
         showsVerticalScrollIndicator={false}
       >
         <View className="pt-8 pb-4 items-center">
-          <LumiAnimation state={selected.size > 0 ? "glow" : "calm"} size={64} />
+          <LumiAnimation state={selected.size > 0 ? "happy" : "calm"} size={104} />
         </View>
 
         <View className="pb-6">

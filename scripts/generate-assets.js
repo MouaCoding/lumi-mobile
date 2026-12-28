@@ -4,6 +4,8 @@
  *
  * For production: replace assets/ with designer-produced files at the same paths.
  *
+ * splash-icon.png is Lumi and comes from animations/lumi/build.py instead.
+ *
  * Requirements: npm install --save-dev jimp
  * (jimp is a pure-JS image library — no native deps needed)
  */
@@ -71,23 +73,7 @@ async function main() {
     console.log("✓ adaptive-icon.png (1024×1024)");
   }
 
-  // 3. Splash icon — 200×200, copper circle on transparent
-  {
-    const img = new Jimp(200, 200, 0x00000000); // transparent
-    for (let y = 0; y < 200; y++) {
-      for (let x = 0; x < 200; x++) {
-        const dx = x - 100;
-        const dy = y - 100;
-        if (dx * dx + dy * dy < 80 * 80) {
-          img.setPixelColor(COPPER, x, y);
-        }
-      }
-    }
-    await img.writeAsync(path.join(ASSETS_DIR, "splash-icon.png"));
-    console.log("✓ splash-icon.png (200×200)");
-  }
-
-  // 4. Notification icon — 96×96, white circle on transparent
+  // 3. Notification icon — 96×96, white circle on transparent
   {
     const img = new Jimp(96, 96, 0x00000000);
     for (let y = 0; y < 96; y++) {
@@ -103,7 +89,7 @@ async function main() {
     console.log("✓ notification-icon.png (96×96)");
   }
 
-  // 5. Favicon — 32×32, teal square
+  // 4. Favicon — 32×32, teal square
   {
     const img = new Jimp(32, 32, TEAL);
     await img.writeAsync(path.join(ASSETS_DIR, "favicon.png"));
@@ -116,7 +102,6 @@ async function main() {
     "Asset specs:\n" +
     "  icon.png          1024×1024  no alpha (iOS)\n" +
     "  adaptive-icon.png 1024×1024  Android foreground\n" +
-    "  splash-icon.png   200×200    centered on splash\n" +
     "  notification-icon 96×96      white on transparent\n" +
     "  favicon.png       32×32      web"
   );

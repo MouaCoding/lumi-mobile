@@ -24,7 +24,7 @@ There is **no server in this repo**. All business logic that isn't a screen live
 
 ## 2. Route tree (`app/`)
 
-`expo-router` v58 builds the route tree from file paths.
+`expo-router` v59 builds the route tree from file paths.
 
 ```
 app/
@@ -107,10 +107,22 @@ All three methods (`getItem` / `setItem` / `removeItem`) must stay in sync — c
 | Auth session | Supabase JS → SecureStore | yes, via `SecureStoreAdapter` | Supabase |
 | Global app state | Zustand `lib/store.ts` | **no** | Re-derived from Supabase on cold start via `useAuth` |
 | Feature-local state | e.g. `features/notifications/stores/notificationStore.ts` | varies | Self-managed |
+| Today's bite | `features/digest/stores/lumiBiteStore.ts` | yes, AsyncStorage (user, day it was opened or closed, when its story came out) | This device |
 | Chat state | `features/chat/stores/chatStore.ts` | yes, AsyncStorage (last 50 messages; cleared on sign-out) | This device |
 | Server data | TanStack Query | RAM cache only | Supabase |
 
 **Why no Zustand persistence?** Avoids stale auth state on app open. Cold start delegates rehydration to `useAuth`. Trade-off: a brief un-authed flash is possible if Supabase init is slow — masked by `AppSplashScreen`.
+
+### Messages
+
+`showAlert(tone, …)` in [lib/dialog.ts](../lib/dialog.ts) puts a message in a small store and `LumiDialogHost`, mounted once in `app/_layout.tsx`, draws it. Without buttons it appears under the header: `success` and `info` close after 5 seconds, `warning` and `danger` stay until closed. With buttons it's a dialog, and Escape or the back button counts as cancel. Don't call it while another `Modal` is open: iOS shows one at a time, so close that one first.
+
+### Motion
+
+Use the pieces in [components/Motion.tsx](../components/Motion.tsx). Reanimated skips them when the device asks for less motion, and `LumiAnimation` shows a still. Wrap anything that comes and goes above other content in `Unfold`, so the rest slides instead of jumping. Two traps:
+
+- NativeWind ignores `className` on `Animated.View`. Put the classes on a plain `View` inside it, as `Appear` does.
+- Don't use `withInitialValues` on an entering animation. On the web, Reanimated pins the view with `position: absolute` when the animation ends, and what follows slides under it. `e2e/digest.spec.ts` checks for this.
 
 ---
 
@@ -135,6 +147,10 @@ external: OpenAI API, Stripe, RSS feeds
 - Query key convention: `['entity', ...params]`.
 - Default `staleTime: 5min`, `refetchOnWindowFocus: false`.
 - Mutations update Zustand optimistically, then call the mutation, then invalidate query keys on success.
+
+### Making a digest
+
+`generate-digest` only writes about articles fetched in the last day (a week for weekly digests), and fetches none itself. `useGenerateDigest` therefore calls `ingest` first for sources that are over an hour old, asks for one digest per topic, then reloads the feed. Topics without an active source are skipped, because the backend charges a credit for them too. A `pg_cron` job also calls `ingest` every hour: see [news-refresh.md](runbooks/news-refresh.md).
 
 ---
 

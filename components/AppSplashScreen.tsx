@@ -9,19 +9,21 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { LinearGradient } from "expo-linear-gradient";
-import { ChevronUp } from "lucide-react-native";
+import { CaretUp } from "@/components/icons";
 import * as Haptics from "expo-haptics";
 import { LumiAnimation } from "@/components/LumiAnimation";
+import { useReduceMotion } from "@/hooks/useReduceMotion";
 import { useAppStore } from "@/lib/store";
 import { COLORS } from "@/constants/theme";
 
-// Animation timeline (ms)
-const ORB_ENTER_DURATION = 420;
+// Animation timeline (ms). Lumi's own animation hops at 200 and waves from 620.
+const RISE_START = 200;
+const RISE_DURATION = 480;
 const LETTERS_START = 380;
 const LETTER_STAGGER = 60;
 const LETTERS_DONE = LETTERS_START + 4 * LETTER_STAGGER; // last letter has landed
 const SUBTITLE_START = LETTERS_DONE + 120;
-const FADE_OUT_DELAY_AFTER_SUBTITLE = 500;
+const FADE_OUT_DELAY_AFTER_SUBTITLE = 900; // long enough to see the wave
 const FADE_OUT_DURATION = 300;
 // Show the "tap to continue" affordance early so the user is never stranded on
 // a stuck splash (e.g. if auth init hangs after an Expo reload).
@@ -36,15 +38,10 @@ const LETTERS = ["L", "u", "m", "i"] as const;
 // Soft easing curve shared by the entrance transforms for a smooth, settled feel.
 const EASE_OUT = Easing.bezier(0.22, 1, 0.36, 1);
 
-// Build an rgba() string from a token hex so glow tints stay derived from the
-// palette (per design rules — no raw hex literals in components).
-function withAlpha(hex: string, alpha: number): string {
-  const h = hex.replace("#", "");
-  const r = parseInt(h.slice(0, 2), 16);
-  const g = parseInt(h.slice(2, 4), 16);
-  const b = parseInt(h.slice(4, 6), 16);
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+// The same size as the image on the native launch screen (app.config.ts), which
+// shows Lumi in the middle of the screen. Starting there makes it one movement.
+const LUMI_SIZE = 200;
+const CENTER_TO_PLACE = 76;
 
 function timeOfDayGreeting(): string {
   const hour = new Date().getHours();
@@ -68,14 +65,11 @@ export function AppSplashScreen({
 }: Props) {
   const insets = useSafeAreaInsets();
   const isDarkMode = useAppStore((s) => s.isDarkMode);
+  const reduceMotion = useReduceMotion();
 
   const overlayOpacity = useRef(new Animated.Value(1)).current;
-  const orbOpacity = useRef(new Animated.Value(0)).current;
-  const orbScale = useRef(new Animated.Value(0.6)).current;
-  // Continuous, gentle breathing of the glow halo behind the orb.
-  const glowPulse = useRef(new Animated.Value(0)).current;
-  // One-shot "light up" bloom that flares the orb when the wordmark lands.
-  const lightUp = useRef(new Animated.Value(0)).current;
+  // 0 = middle of the screen, 1 = in place above the wordmark.
+  const rise = useRef(new Animated.Value(0)).current;
   // "Tap to continue" affordance opacity.
   const hintOpacity = useRef(new Animated.Value(0)).current;
 
@@ -136,38 +130,13 @@ export function AppSplashScreen({
   // Phases 1 & 2 — start immediately so the splash plays in Expo Go before auth
   // resolves. Phases 3 & 4 wait until auth is initialized (or AUTH_WAIT_TIMEOUT).
   useEffect(() => {
-    Animated.parallel([
-      Animated.timing(orbOpacity, {
-        toValue: 1,
-        duration: ORB_ENTER_DURATION,
-        easing: Easing.out(Easing.quad),
-        useNativeDriver: true,
-      }),
-      Animated.spring(orbScale, {
-        toValue: 1,
-        friction: 7,
-        tension: 42,
-        useNativeDriver: true,
-      }),
-    ]).start();
-
-    // Breathing halo — loops for the lifetime of the splash.
-    Animated.loop(
-      Animated.sequence([
-        Animated.timing(glowPulse, {
-          toValue: 1,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(glowPulse, {
-          toValue: 0,
-          duration: 2400,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    ).start();
+    Animated.timing(rise, {
+      toValue: 1,
+      delay: RISE_START,
+      duration: RISE_DURATION,
+      easing: EASE_OUT,
+      useNativeDriver: true,
+    }).start();
 
     const letterTimers = LETTERS.map((_, i) =>
       setTimeout(() => {
@@ -194,25 +163,6 @@ export function AppSplashScreen({
       }, LETTERS_START + i * LETTER_STAGGER)
     );
 
-    // "Light up" bloom — the orb flares bright as the wordmark finishes, then
-    // settles. Plays regardless of auth so it shows even if the splash stalls.
-    const bloomTimer = setTimeout(() => {
-      Animated.sequence([
-        Animated.timing(lightUp, {
-          toValue: 1,
-          duration: 540,
-          easing: Easing.out(Easing.quad),
-          useNativeDriver: true,
-        }),
-        Animated.timing(lightUp, {
-          toValue: 0.4,
-          duration: 1000,
-          easing: Easing.inOut(Easing.quad),
-          useNativeDriver: true,
-        }),
-      ]).start();
-    }, LETTERS_DONE);
-
     const hintTimer = setTimeout(() => {
       Animated.timing(hintOpacity, {
         toValue: 1,
@@ -225,7 +175,6 @@ export function AppSplashScreen({
     const fallback = setTimeout(() => setForceReady(true), AUTH_WAIT_TIMEOUT);
     return () => {
       letterTimers.forEach(clearTimeout);
-      clearTimeout(bloomTimer);
       clearTimeout(hintTimer);
       clearTimeout(fallback);
     };
@@ -288,27 +237,8 @@ export function AppSplashScreen({
       : timeOfDayGreeting()
     : "Welcome to Lumi";
   const tagline = isAuthenticated
-    ? "Here's what's worth your attention today."
-    : "Your daily briefing, distilled.";
-
-  const glowScale = glowPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.92, 1.12],
-  });
-  const glowOpacity = glowPulse.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.55, 1],
-  });
-
-  // Bloom flares to full then settles (lightUp: 0 → 1 → 0.4).
-  const bloomOpacity = lightUp.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0, 0.9],
-  });
-  const bloomScale = lightUp.interpolate({
-    inputRange: [0, 1],
-    outputRange: [0.65, 1.45],
-  });
+    ? "Here's what's new today."
+    : "The news you care about, kept short.";
 
   const bgColors: [string, string, string] = isDarkMode
     ? [COLORS.darkBackground, COLORS.darkBackground, COLORS.darkCard]
@@ -333,51 +263,22 @@ export function AppSplashScreen({
       />
 
       <View style={[styles.inner, { paddingTop: insets.top }]}>
-        {/* Orb + breathing glow halo + light-up bloom */}
-        <View style={styles.orbWrap}>
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.glowFill,
-              { opacity: glowOpacity, transform: [{ scale: glowScale }] },
-            ]}
-          >
-            <View
-              style={[
-                styles.glowOuter,
-                { backgroundColor: withAlpha(COLORS.accent, 0.1) },
-              ]}
-            />
-            <View
-              style={[
-                styles.glowInner,
-                { backgroundColor: withAlpha(COLORS.primary, 0.12) },
-              ]}
-            />
-          </Animated.View>
-
-          {/* Light-up bloom layer */}
-          <Animated.View
-            pointerEvents="none"
-            style={[
-              styles.bloom,
-              {
-                backgroundColor: withAlpha(COLORS.accent, 0.5),
-                opacity: bloomOpacity,
-                transform: [{ scale: bloomScale }],
-              },
-            ]}
-          />
-
-          <Animated.View
-            style={{
-              opacity: orbOpacity,
-              transform: [{ scale: orbScale }],
-            }}
-          >
-            <LumiAnimation state="calm" size={104} />
-          </Animated.View>
-        </View>
+        <Animated.View
+          style={
+            !reduceMotion && {
+              transform: [
+                {
+                  translateY: rise.interpolate({
+                    inputRange: [0, 1],
+                    outputRange: [CENTER_TO_PLACE - insets.top / 2, 0],
+                  }),
+                },
+              ],
+            }
+          }
+        >
+          <LumiAnimation state="hello" size={LUMI_SIZE} />
+        </Animated.View>
 
         {/* "Lumi" spelled out letter by letter */}
         <View style={styles.wordRow}>
@@ -386,7 +287,7 @@ export function AppSplashScreen({
               key={i}
               style={{
                 opacity: letterAnims[i].opacity,
-                transform: [
+                transform: reduceMotion ? [] : [
                   { translateY: letterAnims[i].y },
                   { scale: letterAnims[i].scale },
                 ],
@@ -405,7 +306,7 @@ export function AppSplashScreen({
             styles.subtitleWrap,
             {
               opacity: subOpacity,
-              transform: [{ translateY: subY }],
+              transform: reduceMotion ? [] : [{ translateY: subY }],
             },
           ]}
         >
@@ -426,7 +327,7 @@ export function AppSplashScreen({
           { opacity: hintOpacity, paddingBottom: insets.bottom + 24 },
         ]}
       >
-        <ChevronUp size={18} color={taglineColor} />
+        <CaretUp size={18} color={taglineColor} />
         <Text style={[styles.hint, { color: taglineColor }]}>
           Tap or swipe up to continue
         </Text>
@@ -434,8 +335,6 @@ export function AppSplashScreen({
     </Animated.View>
   );
 }
-
-const GLOW_SIZE = 260;
 
 const styles = StyleSheet.create({
   overlay: {
@@ -446,41 +345,11 @@ const styles = StyleSheet.create({
     flex: 1,
     alignItems: "center",
     justifyContent: "center",
-    rowGap: 20,
-  },
-  orbWrap: {
-    width: GLOW_SIZE,
-    height: GLOW_SIZE,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glowFill: {
-    ...StyleSheet.absoluteFill,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  glowOuter: {
-    position: "absolute",
-    width: GLOW_SIZE,
-    height: GLOW_SIZE,
-    borderRadius: GLOW_SIZE / 2,
-  },
-  glowInner: {
-    position: "absolute",
-    width: GLOW_SIZE * 0.62,
-    height: GLOW_SIZE * 0.62,
-    borderRadius: (GLOW_SIZE * 0.62) / 2,
-  },
-  bloom: {
-    position: "absolute",
-    width: GLOW_SIZE * 0.78,
-    height: GLOW_SIZE * 0.78,
-    borderRadius: (GLOW_SIZE * 0.78) / 2,
+    rowGap: 12,
   },
   wordRow: {
     flexDirection: "row",
     alignItems: "baseline",
-    marginTop: -4,
   },
   letter: {
     fontSize: 64,

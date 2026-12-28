@@ -115,7 +115,7 @@ export async function purchasePremium(): Promise<PurchaseResult> {
     const offerings = await Purchases.getOfferings();
     const pkg = offerings.current?.availablePackages?.[0];
     if (!pkg) {
-      return { ok: false, premium: false, cancelled: false, error: "No subscription package available" };
+      return { ok: false, premium: false, cancelled: false, error: "The subscription isn't available right now. Please try again later." };
     }
     const { customerInfo } = await Purchases.purchasePackage(pkg);
     return { ok: true, premium: isPremiumActive(customerInfo), cancelled: false };

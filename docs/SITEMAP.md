@@ -64,10 +64,16 @@ Feed, story/digest data, personalization ranking, and the Bites compact-digest m
 **Hooks**
 - [hooks/useStoriesInfinite.ts](../features/digest/hooks/useStoriesInfinite.ts) — paginated stories, story/citations/summary-blocks detail, bookmark + reaction mutations, global-importance override, recently-viewed suppression
 - [hooks/useDigests.ts](../features/digest/hooks/useDigests.ts) — digest list/detail + paginated archive
-- [hooks/useDigestStories.ts](../features/digest/hooks/useDigestStories.ts) — stories belonging to one digest
-- [hooks/useGenerateDigest.ts](../features/digest/hooks/useGenerateDigest.ts) — triggers `generate-digest` edge function
+- [hooks/useDigestStories.ts](../features/digest/hooks/useDigestStories.ts) — stories belonging to one or more digests
+- [hooks/useGenerateDigest.ts](../features/digest/hooks/useGenerateDigest.ts) — fetches fresh news, then makes a digest per topic with `generate-digest`; explains what came back empty
 - [hooks/useTrackInteraction.ts](../features/digest/hooks/useTrackInteraction.ts) — fire-and-forget interaction tracking
 - [hooks/ranking.ts](../features/digest/hooks/ranking.ts) — `useInterestScores`, `useRankedStories`, fatigue rebalancing, `scoreStory`
+- [hooks/useLumiBite.ts](../features/digest/hooks/useLumiBite.ts) — today's story from Lumi: picks it, keeps it while the feed is open, hides it for the day
+- [lib/lumiBite.ts](../features/digest/lib/lumiBite.ts) — `pickLumiBite`, the line above the story per tone, one-a-day rule
+- [lib/refreshNews.ts](../features/digest/lib/refreshNews.ts) — has the backend fetch new articles (`ingest`) for topics whose sources are over an hour old
+- [lib/latestDigests.ts](../features/digest/lib/latestDigests.ts) — the newest day's digests and the reading order of their stories
+- [lib/refreshFeed.ts](../features/digest/lib/refreshFeed.ts) — reloads everything a new digest can change
+- [stores/lumiBiteStore.ts](../features/digest/stores/lumiBiteStore.ts) — remembers on-device that today's bite was opened or closed
 - [hooks/useBookmarkToggle.ts](../features/digest/hooks/useBookmarkToggle.ts) — `useIsBookmarked` (per-id selector) + optimistic toggle-with-rollback
 
 **Constants**
@@ -78,8 +84,11 @@ Feed, story/digest data, personalization ranking, and the Bites compact-digest m
 - [types/digestConfig.ts](../features/digest/types/digestConfig.ts) — `DigestConfig` parser/validator for AI-chat config extraction
 
 **Components**
+- [components/LumiBite.tsx](../features/digest/components/LumiBite.tsx) — the card at the top of the feed that Lumi flies in with
 - [components/StoryCard.tsx](../features/digest/components/StoryCard.tsx) — feed story tile (memoized; tap → `/story/[id]`)
 - [components/DigestSection.tsx](../features/digest/components/DigestSection.tsx) — feed section header + rail
+- [components/GenerateButton.tsx](../features/digest/components/GenerateButton.tsx) — asks for a new digest; Lumi reads while it's being made
+- [components/BookmarkButton.tsx](../features/digest/components/BookmarkButton.tsx) — bookmark toggle on cards and the story screen
 - [components/SkeletonCard.tsx](../features/digest/components/SkeletonCard.tsx) — story-card loading state
 - [components/ActionableTakeaway.tsx](../features/digest/components/ActionableTakeaway.tsx) — "what to do" block
 - [components/CrossTopicInsight.tsx](../features/digest/components/CrossTopicInsight.tsx) — cross-section synthesis block
@@ -87,7 +96,7 @@ Feed, story/digest data, personalization ranking, and the Bites compact-digest m
 - [components/CategoryPill.tsx](../features/digest/components/CategoryPill.tsx) — topic chip
 - [components/bites/](../features/digest/components/bites/) — BitesDigest, BiteCard, BitesToggle, DigestHook, MorselFooter, QuickBites (RFC-013 compact digest)
 
-**Tests:** [__tests__/](../features/digest/__tests__/) — ranking, useDigests (F-1 column-projection regression), useStoriesInfinite (RLS invariant), digestConfig
+**Tests:** [__tests__/](../features/digest/__tests__/) — ranking, useDigests (F-1 column-projection regression), useStoriesInfinite (RLS invariant), digestConfig, lumiBite, latestDigests, refreshNews
 
 ### chat — [features/chat/](../features/chat/)
 AI chat: full-screen "Ask Lumi" tab and the inline digest-config chat panel.
@@ -164,7 +173,7 @@ End-to-end notification system: in-app banners, push (Expo Push), realtime, badg
 - [utils/notificationIcon.ts](../features/notifications/utils/notificationIcon.ts) — `getNotificationIcon` (exhaustive `Record<NotificationType, Icon>`)
 - [utils/analytics.ts](../features/notifications/utils/analytics.ts) — notification events (no-op + dev warning until `initAnalytics()` is wired to a real backend)
 - [types/index.ts](../features/notifications/types/index.ts) — feature types only (runtime logic lives in the utils above)
-- [__tests__/](../features/notifications/__tests__/) — grouping, notificationIcon, deepLinking, notificationStore, quietHours
+- [__tests__/](../features/notifications/__tests__/) — grouping, notificationIcon, deepLinking, notificationStore, pushService, quietHours
 
 ---
 
@@ -174,19 +183,29 @@ Cross-feature UI. shadcn-style primitives in `components/ui/`.
 
 ### Primitives — [components/ui/](../components/ui/)
 - [Button.tsx](../components/ui/Button.tsx), [Input.tsx](../components/ui/Input.tsx), [PasswordInput.tsx](../components/ui/PasswordInput.tsx), [Card.tsx](../components/ui/Card.tsx)
-- [FormMessage.tsx](../components/ui/FormMessage.tsx) — inline form error / notice
+- [LumiAlert.tsx](../components/ui/LumiAlert.tsx) — message with Lumi, in four tones: success, info, warning, danger
+- [FormMessage.tsx](../components/ui/FormMessage.tsx) — inline form error / notice (a `LumiAlert`)
 - [Skeleton.tsx](../components/ui/Skeleton.tsx), [ProgressBar.tsx](../components/ui/ProgressBar.tsx)
 - [EmptyState.tsx](../components/ui/EmptyState.tsx), [ErrorState.tsx](../components/ui/ErrorState.tsx)
+- [PageHeader.tsx](../components/ui/PageHeader.tsx) — title, subtitle and Lumi at the top of a tab
+- [EndNote.tsx](../components/ui/EndNote.tsx) — Lumi at the end of a list
+- [SelectionMark.tsx](../components/ui/SelectionMark.tsx) — the round tick on a selected row
 - [SourceBadge.tsx](../components/ui/SourceBadge.tsx) — RSS-source pill
 - [TopNavBar.tsx](../components/ui/TopNavBar.tsx) — screen header
 - [Paywall.tsx](../components/ui/Paywall.tsx) — premium gate sheet
+- **Tests:** [__tests__/](../components/ui/__tests__/) — Input
 
 ### App shell
 - [AppSplashScreen.tsx](../components/AppSplashScreen.tsx) — first-paint splash
-- [LumiAnimation.tsx](../components/LumiAnimation.tsx) — brand loading animation
-- [PageLoadingSpinner.tsx](../components/PageLoadingSpinner.tsx) — inline spinner
+- [LumiAnimation.tsx](../components/LumiAnimation.tsx) — Lumi in 15 states, a still picture with reduced motion; `LumiPortrait` is the small one without the glow
+- [Motion.tsx](../components/Motion.tsx) — `Appear`, `Unfold`, `Pop`, `Flip`, `usePressScale`: the app's transitions
+- [icons.ts](../components/icons.ts) — every icon the app uses (Phosphor). Import icons from here
+- [TwoToneIcon.tsx](../components/TwoToneIcon.tsx) — teal and copper icon for topics, tones and channels
+- [GoogleLogo.tsx](../components/GoogleLogo.tsx) — Google's logo in its own colours, for the sign-in button
+- [LumiDialogHost.tsx](../components/LumiDialogHost.tsx) — draws what `showAlert` asks for: a message at the top or a dialog
+- [PageLoadingSpinner.tsx](../components/PageLoadingSpinner.tsx) — Lumi loading
 - [ErrorBoundary.tsx](../components/ErrorBoundary.tsx) — top-level React error catch
-- [ReactionPicker.tsx](../components/ReactionPicker.tsx) — emoji reaction row (story detail)
+- [ReactionPicker.tsx](../components/ReactionPicker.tsx) — reaction row on a story, with Lumi reacting
 
 ---
 
@@ -197,6 +216,7 @@ Hooks used across multiple features; feature-scoped hooks live under `features/<
 | Hook | Purpose |
 |------|---------|
 | [useAuth.ts](../hooks/useAuth.ts) | Supabase session sync; hydrates preferences/bookmarks/reactions/credits; subscription entitlement check |
+| [useReduceMotion.ts](../hooks/useReduceMotion.ts) | Whether the device asks for less motion |
 | [useThemeColors.ts](../hooks/useThemeColors.ts) | Resolved palette from tokens |
 
 ---
@@ -213,13 +233,14 @@ Cross-cutting modules: clients, stores, generic data helpers.
 | [store.ts](../lib/store.ts) | Zustand global state (auth, prefs, premium, bookmarks, reactions) |
 | [query-client.ts](../lib/query-client.ts) | TanStack Query client config (5min staleTime, Sentry on error) |
 | [keysetPage.ts](../lib/keysetPage.ts) | Generic keyset-pagination cursor builder (validated, shared by stories/bookmarks/digests) |
-| [dialog.ts](../lib/dialog.ts) | `showAlert` — alerts and confirmations that also work on web |
+| [dialog.ts](../lib/dialog.ts) | `showAlert(tone, title, message?, buttons?)` — messages and dialogs with Lumi, on phones and web |
 | [submitOnEnter.ts](../lib/submitOnEnter.ts) | Props that make a multiline message box send on Enter |
 | [onboardingCache.ts](../lib/onboardingCache.ts) | Remembers on-device that a user finished onboarding (offline starts) |
 | [auth/messages.ts](../lib/auth/messages.ts) | Email check + readable auth errors |
 | [auth/googleAuth.ts](../lib/auth/googleAuth.ts) | Google OAuth (expo-auth-session) |
 | [auth/appleAuth.ts](../lib/auth/appleAuth.ts) | Apple Sign-In |
-| [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter |
+| [auth/deleteAccount.ts](../lib/auth/deleteAccount.ts) | Deletes the account, then signs out; throws if the backend refused |
+| [__tests__/](../lib/__tests__/) | Tests for store, secureStorageAdapter, initialRoute (which screen opens first) |
 
 ---
 
@@ -233,21 +254,25 @@ Cross-cutting modules: clients, stores, generic data helpers.
 ## Types — [types/](../types/)
 - [supabase.ts](../types/supabase.ts) — **generated** DB types, verified against the live schema 2026-08-11. Never hand-edit; run `npm run gen:types` after any migration (`gen:types:check` diffs without writing, and is the CI drift gate).
 
+## Animations — [animations/lumi/](../animations/lumi/)
+Source of [assets/lumi/](../assets/lumi/) and the launch image. See its [README](../animations/lumi/README.md); rebuild with `python animations/lumi/build.py`.
+
 ## Scripts — [scripts/](../scripts/)
 - [e2e-journey.mjs](../scripts/e2e-journey.mjs) — **full first-run E2E journey** (`npm run e2e`): sign-up → onboarding → digest generation → feed → story detail → chat → auth-boundary probes → session lifecycle. Creates a throwaway account each run and asserts against the live backend through the app's own supabase-js client (RLS included). `--skip-ai` for a no-AI-spend structural run; `--keep` to retain rows.
 - [e2e-digest.mjs](../scripts/e2e-digest.mjs) — narrower digest-pipeline check against an existing account (needs `TEST_PASSWORD`); referenced by RFC-011's acceptance criteria. Overlaps `e2e-journey.mjs` — consolidate when RFC-011 closes.
-- [generate-assets.js](../scripts/generate-assets.js) — produces app icons/splashes
+- [generate-assets.js](../scripts/generate-assets.js) — produces placeholder app icons (the splash image is Lumi, from `animations/lumi`)
 - [probe-auth.mjs](../scripts/probe-auth.mjs) — post-deploy check that money-spending edge functions reject unauthenticated requests (also runs on a schedule, see `.github/workflows/probe-auth.yml`)
 - [probe-functions.mjs](../scripts/probe-functions.mjs) — **full edge-function health sweep** (`npm run probe:functions`): asserts every function in its `EXPECTED` manifest is deployed, boots, and is auth-guarded. Catches the 404 / boot-failure / unguarded-200 classes no other gate sees, since the functions live in the sibling web repo. Add new functions to the manifest in the same change that deploys them.
 - [gen-types.mjs](../scripts/gen-types.mjs) — regenerates `types/supabase.ts` from the live schema (`npm run gen:types`); `--check` mode diffs without writing, used by the CI drift-check job
 
 ## Browser E2E — [e2e/](../e2e/)
-- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts) — user journeys (`npm run e2e:web`)
+- [onboarding.spec.ts](../e2e/onboarding.spec.ts), [session.spec.ts](../e2e/session.spec.ts), [reading-and-chat.spec.ts](../e2e/reading-and-chat.spec.ts), [lumi.spec.ts](../e2e/lumi.spec.ts), [digest.spec.ts](../e2e/digest.spec.ts) — user journeys (`npm run e2e:web`)
 - [stand-in.mjs](../e2e/stand-in.mjs) — in-memory Supabase stand-in; checks table and column names against `types/supabase.ts`
 - [build.mjs](../e2e/build.mjs), [helpers.ts](../e2e/helpers.ts), [playwright.config.ts](../playwright.config.ts)
 
 ## Mocks — [__mocks__/](../__mocks__/)
 - [expo-secure-store.ts](../__mocks__/expo-secure-store.ts)
+- [react-native-reanimated.ts](../__mocks__/react-native-reanimated.ts) — no animations in unit tests
 - [@react-native-async-storage/async-storage.ts](../__mocks__/@react-native-async-storage/async-storage.ts)
 
 ## Config (root)
@@ -273,5 +298,6 @@ Cross-cutting modules: clients, stores, generic data helpers.
 - [security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md](security/PRODUCTION_READINESS_REDTEAM_ASSESSMENT.md) — red-team audit + production readiness scorecard & go/no-go
 - [ENGINEERING_AUDIT.md](ENGINEERING_AUDIT.md) — 2026-07-03 full engineering audit (17 categories) + the remediation this sitemap reflects
 - [runbooks/pre-launch-playbook.md](runbooks/pre-launch-playbook.md) — execution steps for the 4 remaining launch conditions (RLS, Sentry, Stripe webhook, IAP, beta)
+- [runbooks/news-refresh.md](runbooks/news-refresh.md) — the hourly news fetch digests depend on: check, repair, lock
 - [runbooks/MANUAL-LAUNCH-STEPS.md](runbooks/MANUAL-LAUNCH-STEPS.md) — ordered npm/npx manual checklist for the operator (commit, Supabase/Sentry/Stripe/IAP/EAS config, device QA, beta, submit)
 - [session-log.md](session-log.md), [implementation-prompt-template.md](implementation-prompt-template.md)

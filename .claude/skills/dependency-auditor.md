@@ -18,7 +18,7 @@ description: Required before any new npm dependency lands — license, maintenan
 5. **CVE check.** Run `npm audit --audit-level=high` after install. Flag any direct or transitive high/critical.
 6. **Transitive blast.** Compare lockfile lines before/after — any new package that brings >20 transitive deps is a smell.
 7. **Redundancy check.** Could the existing deps do this? Specifically check `lodash` use cases (often replaceable), date libs (we have none — don't add Moment), HTTP clients (we use `fetch` directly).
-8. **Native code.** Does it require a `prebuild`? Does it ship a native module? Confirm Expo SDK 58 compatibility — only `expo-*` and well-known RN libs are safe in Expo Go.
+8. **Native code.** Does it require a `prebuild`? Does it ship a native module? Confirm Expo SDK 59 compatibility — only `expo-*` and well-known RN libs are safe in Expo Go.
 9. **Replaceability.** Is there a thin alternative in `expo-*` or `react-native-*` ecosystem? Prefer Expo-maintained packages.
 
 ## Output format

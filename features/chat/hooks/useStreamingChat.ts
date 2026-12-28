@@ -81,7 +81,7 @@ export function useStreamingChat<TMessage>(opts: UseStreamingChatOptions<TMessag
         // before the failure is discarded too, matching the pre-existing
         // behavior of blanking it, just without the leftover empty row.
         opts.removeLastMessage();
-        setError((e instanceof Error ? e.message : null) ?? "Failed to reach Lumi. Please try again.");
+        setError((e instanceof Error ? e.message : null) ?? "Couldn't reach Lumi. Please try again.");
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

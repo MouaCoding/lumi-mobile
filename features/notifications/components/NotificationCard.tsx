@@ -9,7 +9,7 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import * as Haptics from "expo-haptics";
 import type { AppNotification } from "../types";
 import { getNotificationIcon } from "../utils/notificationIcon";
-import { useThemeColors } from "@/hooks/useThemeColors";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 
 interface NotificationCardProps {
   notification: AppNotification;
@@ -56,17 +56,17 @@ export function NotificationCard({
 
   const timeAgo = formatTimeAgo(notification.created_at);
   const IconComponent = getNotificationIcon(notification.type);
-  const { iconMuted } = useThemeColors();
 
   return (
     <View className="relative overflow-hidden">
       {/* Swipe action background */}
-      <Animated.View
-        style={[actionStyle]}
-        className="absolute right-0 top-0 bottom-0 w-20 bg-primary items-center justify-center"
-      >
-        <Text className="text-white text-xs font-medium">Mark{"\n"}Read</Text>
-      </Animated.View>
+      <View className="absolute right-0 top-0 bottom-0 w-20">
+        <Animated.View style={[{ flex: 1 }, actionStyle]}>
+          <View className="flex-1 bg-primary items-center justify-center">
+            <Text className="text-white text-xs font-medium">Mark{"\n"}Read</Text>
+          </View>
+        </Animated.View>
+      </View>
 
       <GestureDetector gesture={panGesture}>
         <Animated.View style={cardStyle}>
@@ -84,7 +84,7 @@ export function NotificationCard({
 
             {/* Icon */}
             <View className="w-9 h-9 rounded-full bg-muted dark:bg-dark-muted items-center justify-center shrink-0">
-              <IconComponent size={16} color={iconMuted} />
+              <TwoToneIcon icon={IconComponent} size={20} />
             </View>
 
             {/* Content */}

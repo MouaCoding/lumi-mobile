@@ -160,36 +160,41 @@ export function configureNotificationHandler(): void {
 export async function setupAndroidChannels(): Promise<void> {
   if (Device.osName !== "Android") return;
 
-  await Notifications.setNotificationChannelAsync("default", {
-    name: "General",
-    importance: AndroidImportance.DEFAULT,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#174145",
-  });
+  try {
+    await Notifications.setNotificationChannelAsync("default", {
+      name: "General",
+      importance: AndroidImportance.DEFAULT,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#174145",
+    });
 
-  await Notifications.setNotificationChannelAsync("digests", {
-    name: "Digests",
-    description: "Daily and weekly digest notifications",
-    importance: AndroidImportance.HIGH,
-    vibrationPattern: [0, 250, 250, 250],
-    lightColor: "#174145",
-    sound: "default",
-  });
+    await Notifications.setNotificationChannelAsync("digests", {
+      name: "Digests",
+      description: "Daily and weekly digest notifications",
+      importance: AndroidImportance.HIGH,
+      vibrationPattern: [0, 250, 250, 250],
+      lightColor: "#174145",
+      sound: "default",
+    });
 
-  await Notifications.setNotificationChannelAsync("breaking", {
-    name: "Breaking News",
-    description: "Breaking news and trending stories",
-    importance: AndroidImportance.HIGH,
-    lightColor: "#d18147",
-    sound: "default",
-  });
+    await Notifications.setNotificationChannelAsync("breaking", {
+      name: "Breaking News",
+      description: "Breaking news and trending stories",
+      importance: AndroidImportance.HIGH,
+      lightColor: "#d18147",
+      sound: "default",
+    });
 
-  await Notifications.setNotificationChannelAsync("billing", {
-    name: "Billing",
-    description: "Subscription and payment notifications",
-    importance: AndroidImportance.HIGH,
-    lightColor: "#174145",
-  });
+    await Notifications.setNotificationChannelAsync("billing", {
+      name: "Billing",
+      description: "Subscription and payment notifications",
+      importance: AndroidImportance.HIGH,
+      lightColor: "#174145",
+    });
+  } catch (err) {
+    // Android then uses its fallback channel. Expo Go for SDK 59 always ends up here.
+    console.warn("[pushService] setupAndroidChannels failed:", (err as Error).message);
+  }
 }
 
 // Fires a local OS notification immediately. Works in Expo Go and dev builds.

@@ -11,13 +11,14 @@ interface ProgressBarProps {
 
 export function ProgressBar({ step, totalSteps, showLabel = true }: ProgressBarProps) {
   const { progressFill } = useThemeColors();
-  const progress = useRef(new Animated.Value(0)).current;
+  // Each step is its own screen, so the bar picks up where the last one left it.
+  const progress = useRef(new Animated.Value(((step - 1) / totalSteps) * 100)).current;
   const targetWidth = (step / totalSteps) * 100;
 
   useEffect(() => {
     Animated.timing(progress, {
       toValue: targetWidth,
-      duration: MOTION.state,
+      duration: MOTION.layout,
       useNativeDriver: false,
     }).start();
   // eslint-disable-next-line react-hooks/exhaustive-deps
