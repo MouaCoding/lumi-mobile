@@ -1,4 +1,4 @@
-import { ComponentType, useState } from "react";
+import { useState } from "react";
 import {
   View,
   Text,
@@ -10,9 +10,22 @@ import {
 import { showAlert } from "@/lib/dialog";
 import DateTimePicker from "@react-native-community/datetimepicker";
 import { useRouter } from "expo-router";
-import { Bell, ChevronRight, Check, Clock } from "lucide-react-native";
+import {
+  ArrowsClockwise,
+  Bell,
+  CaretRight,
+  Clock,
+  Crown,
+  SignOut,
+  Trash,
+  type AppIcon,
+} from "@/components/icons";
+import { LumiAnimation } from "@/components/LumiAnimation";
+import { Appear } from "@/components/Motion";
+import { TwoToneIcon } from "@/components/TwoToneIcon";
 import { COLORS } from "@/constants/theme";
 import { supabase } from "@/lib/supabase";
+import { deleteAccount } from "@/lib/auth/deleteAccount";
 import { useAppStore } from "@/lib/store";
 import { useSubscription } from "@/features/billing/hooks/useSubscription";
 import { useCredits } from "@/features/billing/hooks/useCredits";
@@ -24,8 +37,7 @@ import { useSavePreferences } from "@/features/preferences/hooks/useSavePreferen
 import { useTimePicker, PRESET_TIMES } from "@/features/preferences/hooks/useTimePicker";
 import { useThemeColors } from "@/hooks/useThemeColors";
 import { Paywall } from "@/components/ui/Paywall";
-
-type IconComponent = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>;
+import { SelectionMark } from "@/components/ui/SelectionMark";
 
 const DAYS = [
   { id: "monday",    label: "Mon" },
@@ -52,15 +64,13 @@ function SettingsRow({
   onPress,
   showChevron = true,
   destructive = false,
-  iconColor,
 }: {
-  icon?: IconComponent;
+  icon?: AppIcon;
   label: string;
   value?: string;
   onPress?: () => void;
   showChevron?: boolean;
   destructive?: boolean;
-  iconColor?: string;
 }) {
   const { iconPrimary } = useThemeColors();
   return (
@@ -70,7 +80,7 @@ function SettingsRow({
       disabled={!onPress}
     >
       <View className="flex-row items-center gap-3 flex-1">
-        {Icon && <Icon size={18} color={iconColor ?? iconPrimary} />}
+        {Icon && <Icon size={20} color={destructive ? COLORS.destructive : iconPrimary} />}
         <Text
           className={`text-base ${destructive ? "text-red-500" : "text-foreground dark:text-dark-foreground"}`}
         >
@@ -83,7 +93,7 @@ function SettingsRow({
             {value}
           </Text>
         )}
-        {showChevron && onPress && <ChevronRight size={16} color={COLORS.mutedForeground} />}
+        {showChevron && onPress && <CaretRight size={16} color={COLORS.mutedForeground} />}
       </View>
     </Pressable>
   );
@@ -94,12 +104,13 @@ export default function SettingsScreen() {
   const { userName, userEmail, isPremium, preferences, signOut } = useAppStore();
   const { iconPrimary, switchTrackTrue, switchTrackFalse, switchThumb } = useThemeColors();
   const { purchase, restore, manageSubscription, loading: subLoading } = useSubscription();
-  const { data: credits } = useCredits();
+  const { data: credits, isError: creditsFailed } = useCredits();
   const { save } = useSavePreferences();
   const [savingChannels, setSavingChannels] = useState(false);
 
   const activeChannels = preferences.channels.length ? preferences.channels : ["push"];
 
+  const currentTone = TONES.find((t) => t.key === preferences.tone) ?? TONES[0];
   const topicCap = topicCapFor(isPremium);
   const [paywallReason, setPaywallReason] = useState<"topic-limit" | "premium-tone" | null>(null);
 
@@ -124,7 +135,7 @@ export default function SettingsScreen() {
       ? activeChannels.filter((c) => c !== id)
       : [...activeChannels, id];
     if (next.length === 0) {
-      showAlert("At least one channel required", "Keep at least one delivery channel enabled.");
+      showAlert("warning", "Keep at least one channel on", "Otherwise your digest has no way to reach you.");
       return;
     }
     setSavingChannels(true);
@@ -133,8 +144,8 @@ export default function SettingsScreen() {
   };
 
   const handleSignOut = () => {
-    showAlert("Sign out", "Are you sure you want to sign out?", [
-      { text: "Cancel", style: "cancel" },
+    showAlert("warning", "Sign out of Lumi?", "Your topics and saved stories will be here when you come back.", [
+      { text: "Stay signed in", style: "cancel" },
       {
         text: "Sign out",
         style: "destructive",
@@ -149,21 +160,21 @@ export default function SettingsScreen() {
 
   const handleDeleteAccount = () => {
     showAlert(
-      "Delete account",
-      "This will permanently delete your account and all data. This cannot be undone.",
+      "danger",
+      "Delete your account?",
+      "Your account, digests and saved stories will be gone for good. You can't undo this.",
       [
-        { text: "Cancel", style: "cancel" },
+        { text: "Keep my account", style: "cancel" },
         {
-          text: "Delete",
+          text: "Delete my account",
           style: "destructive",
           onPress: async () => {
             try {
-              await supabase.functions.invoke("delete-account");
-              await supabase.auth.signOut();
+              await deleteAccount();
               signOut();
               router.replace("/(auth)/welcome");
             } catch {
-              showAlert("Error", "Could not delete account. Please contact support.");
+              showAlert("danger", "Couldn't delete your account", "Please try again, or contact support if it keeps happening.");
             }
           },
         },
@@ -187,18 +198,16 @@ export default function SettingsScreen() {
       showsVerticalScrollIndicator={false}
     >
       {/* Profile */}
-      <View className="px-5 pt-8 pb-5">
-        <View className="w-16 h-16 rounded-full bg-primary/10 items-center justify-center mb-3">
-          <Text className="text-2xl font-display text-primary">
-            {(userName || userEmail || "L")[0].toUpperCase()}
+      <View className="px-5 pt-6 pb-3 flex-row items-center gap-3">
+        <LumiAnimation state="hello" size={96} />
+        <View className="flex-1">
+          <Text className="text-xl font-display text-primary dark:text-dark-foreground">
+            {userName || (userEmail ? userEmail.split("@")[0] : "")}
+          </Text>
+          <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
+            {userEmail}
           </Text>
         </View>
-        <Text className="text-xl font-display text-primary dark:text-dark-foreground">
-          {userName || (userEmail ? userEmail.split("@")[0] : "")}
-        </Text>
-        <Text className="text-muted-foreground dark:text-dark-muted-foreground text-sm mt-0.5">
-          {userEmail}
-        </Text>
       </View>
 
       {/* Subscription */}
@@ -206,17 +215,19 @@ export default function SettingsScreen() {
       <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border">
         {isPremium ? (
           <SettingsRow
+            icon={Crown}
             label="Premium · Active"
             value="Manage"
             onPress={manageSubscription}
           />
         ) : (
           <Pressable
-            className="flex-row items-center justify-between px-5 py-4 active:opacity-70"
+            className="flex-row items-center gap-3 px-5 py-4 active:opacity-70"
             onPress={purchase}
             disabled={subLoading}
           >
-            <View>
+            <Crown size={20} weight="fill" color={COLORS.premium} />
+            <View className="flex-1">
               <Text className="text-foreground dark:text-dark-foreground font-semibold">
                 Upgrade to Premium
               </Text>
@@ -235,21 +246,22 @@ export default function SettingsScreen() {
         {/* Restore Purchases — App Store requires this to be discoverable */}
         <View className="border-t border-border dark:border-dark-border">
           <SettingsRow
+            icon={ArrowsClockwise}
             label="Restore Purchases"
             value={subLoading ? "…" : undefined}
             onPress={handleRestore}
           />
         </View>
 
-        {/* AI credit meter */}
-        {credits && (
+        {/* AI credit meter. It has its place before it's loaded, so nothing below moves. */}
+        {(credits || !creditsFailed) && (
           <View className="border-t border-border dark:border-dark-border px-5 py-4">
             <View className="flex-row items-center justify-between mb-2">
               <Text className="text-sm font-medium text-foreground dark:text-dark-foreground">
                 AI Credits
               </Text>
               <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground tabular-nums">
-                {credits.creditsUsed} / {credits.creditsLimit}
+                {credits ? `${credits.creditsUsed} / ${credits.creditsLimit}` : " "}
               </Text>
             </View>
             <View className="h-2 bg-muted dark:bg-dark-muted rounded-full overflow-hidden">
@@ -257,7 +269,7 @@ export default function SettingsScreen() {
                 className="h-2 rounded-full"
                 style={{
                   width: `${creditsUsagePct}%`,
-                  backgroundColor: credits.creditsRemaining === 0
+                  backgroundColor: credits?.creditsRemaining === 0
                     ? COLORS.destructive
                     : creditsUsagePct > 75
                     ? COLORS.warning
@@ -266,7 +278,9 @@ export default function SettingsScreen() {
               />
             </View>
             <Text className="text-xs text-muted-foreground dark:text-dark-muted-foreground mt-1.5">
-              {credits.creditsRemaining > 0
+              {!credits
+                ? " "
+                : credits.creditsRemaining > 0
                 ? `${credits.creditsRemaining} remaining · resets monthly`
                 : "No credits left · upgrade for 200/month"}
             </Text>
@@ -296,13 +310,16 @@ export default function SettingsScreen() {
                   }
                   save({ topics: [...preferences.topics, cat.slug] });
                 }}
-                className={`flex-row items-center gap-1 px-3 py-1.5 rounded-full border active:opacity-80 ${
+                accessibilityRole="checkbox"
+                accessibilityLabel={cat.name}
+                aria-checked={active}
+                className={`flex-row items-center gap-1.5 px-3 py-2 rounded-full border active:opacity-80 ${
                   active
                     ? "bg-primary border-primary"
                     : "bg-background dark:bg-dark-background border-border dark:border-dark-border"
                 }`}
               >
-                <Text className="text-sm">{cat.emoji}</Text>
+                <TwoToneIcon icon={cat.icon} size={16} onPrimary={active} />
                 <Text className={`text-xs font-medium ${active ? "text-primary-foreground" : "text-foreground dark:text-dark-foreground"}`}>
                   {cat.name}
                 </Text>
@@ -320,6 +337,19 @@ export default function SettingsScreen() {
       {/* Tone */}
       <SectionHeader title="Tone" />
       <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border px-5 py-4">
+        <View className="flex-row items-center gap-2 mb-3">
+          <LumiAnimation state={currentTone.lumi} size={84} rest />
+          <View className="flex-1">
+            <Appear
+              key={currentTone.key}
+              className="bg-muted dark:bg-dark-muted rounded-2xl rounded-bl-sm px-4 py-3"
+            >
+              <Text className="text-foreground dark:text-dark-foreground text-sm leading-relaxed">
+                {currentTone.sample}
+              </Text>
+            </Appear>
+          </View>
+        </View>
         <View className="gap-2">
           {TONES.map((tone) => {
             const active = tone.key === preferences.tone;
@@ -333,6 +363,9 @@ export default function SettingsScreen() {
                   }
                   save({ tone: tone.key });
                 }}
+                accessibilityRole="radio"
+                accessibilityLabel={tone.name}
+                aria-checked={active}
                 className={`flex-row items-center justify-between p-3 rounded-xl border active:opacity-80 ${
                   active
                     ? "bg-primary/5 dark:bg-primary/15 border-primary/30"
@@ -340,7 +373,7 @@ export default function SettingsScreen() {
                 }`}
               >
                 <View className="flex-row items-center gap-2 flex-1">
-                  <Text className="text-base">{tone.emoji}</Text>
+                  <TwoToneIcon icon={tone.icon} size={20} />
                   <View className="flex-1">
                     <View className="flex-row items-center gap-2">
                       <Text className="text-sm font-medium text-foreground dark:text-dark-foreground">
@@ -359,7 +392,7 @@ export default function SettingsScreen() {
                     </Text>
                   </View>
                 </View>
-                {active && <Check size={16} color={iconPrimary} />}
+                {active && <SelectionMark active />}
               </Pressable>
             );
           })}
@@ -388,7 +421,7 @@ export default function SettingsScreen() {
 
           {/* Delivery time picker (shown when daily digest is enabled) */}
           {preferences.dailyDigest && (
-            <View className="mt-4">
+            <Appear className="mt-4">
               <Text className="text-xs font-semibold uppercase tracking-widest text-muted-foreground dark:text-dark-muted-foreground mb-2">
                 Delivery time
               </Text>
@@ -422,7 +455,7 @@ export default function SettingsScreen() {
                       : "bg-background dark:bg-dark-background border-border dark:border-dark-border"
                   }`}
                 >
-                  <Clock size={13} color={showCustom ? COLORS.primaryForeground : iconPrimary} />
+                  <Clock size={14} weight="bold" color={showCustom ? COLORS.primaryForeground : iconPrimary} />
                   <Text
                     className={`font-medium text-sm tabular-nums ${
                       showCustom ? "text-primary-foreground" : "text-foreground dark:text-dark-foreground"
@@ -471,7 +504,7 @@ export default function SettingsScreen() {
                   minuteInterval={5}
                 />
               )}
-            </View>
+            </Appear>
           )}
         </View>
 
@@ -493,7 +526,7 @@ export default function SettingsScreen() {
           </View>
 
           {preferences.weeklyDeepDive && (
-            <View className="mt-4">
+            <Appear className="mt-4">
               <Text className="text-xs font-semibold uppercase tracking-widest text-muted-foreground dark:text-dark-muted-foreground mb-2">
                 Delivery day
               </Text>
@@ -521,7 +554,7 @@ export default function SettingsScreen() {
                   );
                 })}
               </View>
-            </View>
+            </Appear>
           )}
         </View>
       </View>
@@ -535,13 +568,16 @@ export default function SettingsScreen() {
             <Pressable
               key={ch.id}
               onPress={() => toggleChannel(ch.id)}
+              accessibilityRole="checkbox"
+              accessibilityLabel={ch.label}
+              aria-checked={active}
               disabled={savingChannels}
               className={`flex-row items-center justify-between px-5 py-4 active:opacity-70 ${
                 i < CHANNELS.length - 1 ? "border-b border-border dark:border-dark-border" : ""
               }`}
             >
               <View className="flex-row items-center gap-3">
-                <ch.icon size={18} color={iconPrimary} />
+                <TwoToneIcon icon={ch.icon} size={22} />
                 <View>
                   <Text className="text-foreground dark:text-dark-foreground font-medium">
                     {ch.label}
@@ -551,13 +587,7 @@ export default function SettingsScreen() {
                   </Text>
                 </View>
               </View>
-              <View
-                className={`w-5 h-5 rounded-full border-2 items-center justify-center ${
-                  active ? "bg-primary border-primary" : "border-border dark:border-dark-border"
-                }`}
-              >
-                {active && <Check size={10} color={COLORS.primaryForeground} />}
-              </View>
+              <SelectionMark active={active} />
             </Pressable>
           );
         })}
@@ -577,9 +607,10 @@ export default function SettingsScreen() {
       {/* Account */}
       <SectionHeader title="Account" />
       <View className="bg-card dark:bg-dark-card border-y border-border dark:border-dark-border">
-        <SettingsRow label="Sign out" onPress={handleSignOut} showChevron={false} />
+        <SettingsRow icon={SignOut} label="Sign out" onPress={handleSignOut} showChevron={false} />
         <View className="border-t border-border dark:border-dark-border">
           <SettingsRow
+            icon={Trash}
             label="Delete account"
             onPress={handleDeleteAccount}
             showChevron={false}
