@@ -37,4 +37,5 @@ Files live at `docs/runbooks/<kebab-slug>.md`. Skeleton:
 
 ## Index
 
+- [news-refresh.md](news-refresh.md) — The hourly news fetch behind digests and Bites: check it, repair it, lock it.
 - [release-mobile.md](release-mobile.md) — Ship a new build to Apple App Store and Google Play via EAS Build + Submit.

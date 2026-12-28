@@ -73,7 +73,11 @@ export function useInterestScores() {
     }
   }, [query.data, setInterestScores]);
 
-  return { interestScores, isLoading: query.isLoading, refetch: query.refetch };
+  // The ranking reads the scores from Zustand, which gets them one render after
+  // the query does, so they still count as loading until they're there.
+  const isSyncing = !!query.data && Object.keys(query.data).length > 0 && interestScores !== query.data;
+
+  return { interestScores, isLoading: query.isLoading || isSyncing, refetch: query.refetch };
 }
 
 export interface RankedStoriesOptions<T> {

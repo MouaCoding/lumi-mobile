@@ -58,6 +58,7 @@ export function useDigests(topics: CategorySlug[], digestType: DigestType = 'dai
         .not('published_at', 'is', null)
         .gte('digest_date', archiveCutoffDate(isPremium))
         .order('digest_date', { ascending: false })
+        .order('published_at', { ascending: false })
         .limit(10);
       if (error) throw error;
       return data ?? [];
